@@ -45,6 +45,10 @@ dependencies:
 dev_dependencies:
   attritect_generator:
     git: { url: https://github.com/khaledkamara/Attritect.Mobile.git, path: generator }
+
+dependency_overrides: # one copy of attritect_mobile for all of them
+  attritect_mobile:
+    git: https://github.com/khaledkamara/Attritect.Mobile.git
 ```
 
 See it first: in `example`, run `flutter run`. It needs no server.
