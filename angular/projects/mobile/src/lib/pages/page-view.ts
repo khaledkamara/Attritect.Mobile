@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, InjectionToken, computed, inject, signal } from '@angular/core';
 import { ColumnSchema, CrudAccessMessage, CrudDeletedRows, CrudFile, CrudHijriDate, CrudHistory, CrudPageView, CrudRow, LookupItem, RowActionSchema, SearchSchema, saveFile } from '@attritect/pro-ui-angular';
-import { cardLayout, isEmpty } from './card';
+import { CardLine, cardLayout, isEmpty } from './card';
 import { MobileForm } from './form';
 import { MobileLookup } from './lookup';
 import { MobileSheet } from './sheet';
@@ -10,7 +10,6 @@ import { mobileText } from './texts';
 /** What to do with an exported file. A phone app has no downloads: give it `handOverFile` from the main entry point. */
 export const SAVE_FILE = new InjectionToken<(file: CrudFile) => unknown>('SAVE_FILE', { providedIn: 'root', factory: () => saveFile });
 
-const LINES = 3;
 
 /**
  * Any engine page on a phone, from the schema of its `[CrudPage]` class: cards, a search, and sheets for the rest.
@@ -43,7 +42,7 @@ const LINES = 3;
           @for (row of rows(); track idOf(row)) {
             <li><button class="card" type="button" aria-haspopup="dialog" (click)="look(row)">
               <span class="name"><b>{{ show(row[card().title.name], card().title) || '—' }}</b>@if (badge(row); as b) { <span class="badge">{{ b }}</span> }</span>
-              @for (c of lines(row); track c.name) { <span class="line"><span class="muted">{{ c.title }}</span> <bdi [attr.dir]="way(row, c)">{{ show(row[c.name], c) }}</bdi></span> }
+              @for (l of lines(row); track l.column.name) { @let c = l.column; <span class="line">@if (l.showLabel || c.type === 'boolean') { <span class="muted">{{ c.title }}</span> } <bdi [attr.dir]="way(row, c)">{{ show(row[c.name], c) }}</bdi></span> }
             </button></li>
           }
         </ul>
@@ -170,7 +169,7 @@ export class MobilePageView extends CrudPageView {
   protected override t(key: string): string { return mobileText(key, this.schema()?.culture, this.options); }
 
   protected look(row: CrudRow): void { this.confirmDelete.set(null); this.opened.set(row); }
-  protected lines(row: CrudRow): ColumnSchema[] { return this.card().lines.filter(c => !isEmpty(row, c) && (c.type !== 'boolean' || row[c.name] === true)).slice(0, LINES); }
+  protected lines(row: CrudRow): CardLine[] { return this.card().lines.filter(({ column: c }) => !isEmpty(row, c) && (c.type !== 'boolean' || row[c.name] === true)).slice(0, this.card().most); }
   protected badge(row: CrudRow): string { const c = this.card().badge; return !c || isEmpty(row, c) ? '' : c.type === 'boolean' ? (row[c.name] === true ? c.title : '') : this.show(row[c.name], c); }
   /** A phone number has no letters to show its direction: its plus sign would end up on the wrong side. A date brings its own marks. */
   protected way(row: CrudRow, c: ColumnSchema): string { return c.type === 'string' && !/\p{L}/u.test(this.show(row[c.name], c)) ? 'ltr' : 'auto'; }

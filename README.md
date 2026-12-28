@@ -20,6 +20,7 @@ wrapped with [Capacitor](https://capacitorjs.com) for Android and iOS.
 | `onAppSwitch` | When the person leaves the app or comes back |
 | `Shelf` (from `@attritect/pro-mobile-angular/shelf`) | JSON kept on the device by name, for working offline. It works on the web too, and brings no phone code with it |
 | `mobileCrudRoutes`, `MobilePageView` (from `@attritect/pro-mobile-angular/pages`) | Every `[CrudPage]` as phone screens, from the same schema as the web admin |
+| `[MobileCard]` (`Attritect.Pro.Mobile`), `AddMobilePages()` | What a row's card shows on a phone, said on the page class |
 | `testing/fake-phone.js` | Stands in for the native side, to test an app's phone build in an ordinary browser |
 
 Not here yet: speech recognition on the phone, and server push.
@@ -53,6 +54,7 @@ The page class is written once. The engine serves its schema, Attritect.Pro.Ui d
 | On the class | On the phone |
 |---|---|
 | `[Grid]` | A card per row: the first text is its name, the first choice or yes/no its state, then up to three lines. Pressing it shows every column |
+| `[MobileCard]` | Chooses the card instead: see below |
 | `[Search]` | The first text search is always on the screen; the others, and the sorting, are in a sheet |
 | `[Field]`, validation | A form on the whole screen, with the server's message beside each field. Closing asks first when something was typed |
 | `[Lookup]` | The phone's own list up to 12 rows, else a sheet with a search that forgives Arabic letter forms |
@@ -69,8 +71,28 @@ Use it in place of `crudRoutes`. A wide screen still gets the web table, so one 
 { provide: SAVE_FILE, useValue: (file: CrudFile) => handOverFile(file.blob, file.fileName) }
 ```
 
-Not on the phone: importing files, choosing columns, and deleting several rows at once. The card's layout can't be chosen on the class yet; that needs
-a new attribute in the engine's schema. `angular/packages-local` holds the build of `@attritect/pro-ui-angular` that the tests use.
+### Choose the card: `[MobileCard]`
+
+```csharp
+[Grid, MobileCard(CardPart.Title)]              public string? StudentName { get; set; }
+[Grid, MobileCard(ShowLabel = false)]           public string? CircleName { get; set; }   // clear without its label
+[Grid, MobileCard(Order = 1)]                   public string? Phone { get; set; }
+[Grid, MobileCard(CardPart.Badge)]              public bool IsActive { get; set; }
+[Grid]                                          public DateOnly JoinedOn { get; set; }    // only after pressing the card
+```
+
+The attribute is in `Attritect.Pro.Mobile`, which has no web framework in it, so page models may use it. The server sends it with the schema:
+
+```csharp
+services.AddCrudEngine(...).UseEntityFrameworkCore<AppDbContext>().AddHttpApi().AddMobilePages();
+```
+
+A page with no `[MobileCard]` keeps the card worked out from its columns. A page with any shows only the marked ones. Marking a property that is no
+`[Grid]` column, or two titles or two badges, stops the application from starting and names the class. The web table never changes, and a
+`[Restricted]` column is left out for whoever may not see it.
+
+Not on the phone: importing files, choosing columns, and deleting several rows at once.
+`angular/packages-local` holds the build of `@attritect/pro-ui-angular` that the tests use.
 
 ## Build and test
 
@@ -81,5 +103,5 @@ cd angular && npm ci && npm test && npm run pack
 ```
 
 ```bash
-cd server && dotnet run --project tests/Mobile.AspNetCore.Tests && dotnet pack src/Mobile.AspNetCore -c Release -o ../artifacts
+cd server && dotnet run --project tests/Mobile.AspNetCore.Tests && dotnet pack -c Release -o ../artifacts
 ```

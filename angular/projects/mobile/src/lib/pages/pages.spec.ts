@@ -67,6 +67,15 @@ describe('MobilePageView', () => {
     expect([...cards[0].querySelectorAll('.line bdi')].map(b => b.getAttribute('dir'))).toEqual(['ltr', 'auto', 'auto']);
   });
 
+  it('draws the card that the class asks for', async () => {
+    const card = { title: 'teacher', badge: null, lines: [{ name: 'name', showLabel: false }, { name: 'open', showLabel: false }, { name: 'on', showLabel: true }, { name: 'kind', showLabel: true }] };
+    const { el } = await mount({ card } as Partial<PageSchema>);
+    const first = el.querySelector('.card')!;
+    expect(first.querySelector('b')!.textContent).toBe('+20100');
+    expect(first.querySelector('.badge')).toBeNull();
+    expect([...first.querySelectorAll('.line')].map(l => l.querySelector('.muted')?.textContent ?? '')).toEqual(['', 'Open', 'On', 'Kind']);
+  });
+
   it('adds the next rows under the ones that are there', async () => {
     const { el, button, list, give } = await mount();
     button('Load more').click();
@@ -166,7 +175,12 @@ describe('MobilePageView', () => {
 
 it('a page without a text column still has cards', () => {
   const number = { name: 'n', title: 'N', type: 'integer', sortable: false };
-  expect(cardLayout({ columns: [number] })).toEqual({ title: number, badge: null, lines: [] });
+  expect(cardLayout({ columns: [number] })).toMatchObject({ title: number, badge: null, lines: [] });
+});
+
+it('a column of the card that this person may not see is left out', () => {
+  const layout = cardLayout({ columns: schema.columns, card: { title: 'secret', badge: 'secret', lines: [{ name: 'secret', showLabel: true }, { name: 'on', showLabel: true }] } });
+  expect([layout.title.name, layout.badge, layout.lines.map(l => l.column.name)]).toEqual(['name', null, ['on']]);
 });
 
 it('searching in Arabic forgives marks and letter forms', () => expect(plain('أُسامَة على')).toBe(plain('اسامه علي')));

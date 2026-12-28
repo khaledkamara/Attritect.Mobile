@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0 (`@attritect/pro-mobile-angular`), 0.2.0 (.NET)
+
+- `[MobileCard]` on a `[CrudPage]` class chooses what a row's card shows on a phone. It is in the new package `Attritect.Pro.Mobile`; `AddMobilePages()` sends it with the schema.
+
 ## 0.2.0 (`@attritect/pro-mobile-angular`)
 
 - `@attritect/pro-mobile-angular/pages`: the screens of a `[CrudPage]` for phones (cards, search, filters, form, lookups), and `mobileCrudRoutes`.
