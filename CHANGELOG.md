@@ -4,6 +4,7 @@
 
 - `[Offline]` on a `[CrudPage]` class keeps its list on the phone, to read without a connection. `provideOfflineLists` says whose it is, `forgetLists` removes it.
 - `MobileCards` is now `MobilePages`, and its `For` is `CardFor`, as it reads both attributes.
+- Fixed: typing slowly in a page's search opened the page anew after the first letters, and lost the rest.
 
 ## 0.3.0 (`@attritect/pro-mobile-angular`), 0.2.0 (.NET)
 

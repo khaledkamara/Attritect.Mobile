@@ -1,10 +1,12 @@
 import 'fake-indexeddb/auto';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { CrudApi, CrudListRequest, PageSchema, provideCrudUi } from '@attritect/pro-ui-angular';
 import { LISTS, Shelf, forgetLists } from '../shelf';
 import { KeptList, OfflineLists, listFrom, neededOf, provideOfflineLists } from './offline';
 import { MobilePageView } from './page-view';
+import { mobileCrudRoutes } from './routes';
 
 const schema = {
   schemaVersion: 1, culture: 'en', direction: 'ltr', calendar: 'gregorian', page: 'visits', title: 'Visits', itemTitle: 'Visit', key: 'id',
@@ -135,4 +137,21 @@ describe('MobilePageView without a connection', () => {
     await bringing;
     expect(await shelved()).toBeUndefined();
   });
+});
+
+it('a search writes itself in the address without opening the page anew', async () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  TestBed.configureTestingModule({ providers: [provideRouter([{ path: 'admin', children: mobileCrudRoutes }]), provideCrudUi({ basePath: '/admin' }), { provide: CrudApi, useClass: Server }] });
+  const server = TestBed.inject(CrudApi) as Server, harness = await RouterTestingHarness.create('/admin/visits?f.guest=a');
+  const box = () => harness.routeNativeElement!.querySelector<HTMLInputElement>('.tools input')!;
+  const settle = async (ms: number) => { await wait(ms); harness.detectChanges(); await wait(); harness.detectChanges(); };
+  await settle(30); await settle(30);
+  const first = box();
+  expect(first.value).toBe('a');
+  first.value = 'ab'; first.dispatchEvent(new Event('input'));
+  await settle(420); await settle(30);
+  expect(TestBed.inject(Router).url).toBe('/admin/visits?f.guest=ab');
+  expect(box()).toBe(first);
+  expect(server.asked.filter(a => a.includes('schema'))).toHaveLength(1);
+  vi.unstubAllGlobals();
 });

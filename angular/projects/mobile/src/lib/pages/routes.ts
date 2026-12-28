@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink, Routes } from '@angular/router';
-import { CrudAccessMessage, CrudAdminPermissions, CrudNav, CrudPageView, filtersFromQuery } from '@attritect/pro-ui-angular';
+import { CrudAccessMessage, CrudAdminPermissions, CrudNav, CrudPageView } from '@attritect/pro-ui-angular';
 import { map } from 'rxjs';
 import { MobilePageView } from './page-view';
 import { MOBILE_STYLES } from './styles';
@@ -35,8 +35,12 @@ export class AdaptivePage {
   private readonly route = inject(ActivatedRoute);
   protected readonly small = isSmallScreen();
   protected readonly page = toSignal(this.route.paramMap.pipe(map(p => p.get('page') ?? '')), { initialValue: '' });
-  private readonly query = toSignal(this.route.queryParamMap.pipe(map(q => q.keys.filter(k => k.startsWith('f.')).map(k => `${k}=${encodeURIComponent(q.get(k) ?? '')}`).join('&'))), { initialValue: '' });
-  protected readonly filters = computed(() => filtersFromQuery(this.query()));
+  /** The address that the page was opened with. Later the page writes its own search there, which must not open it anew under the typing. */
+  protected readonly filters = computed(() => {
+    this.page();
+    const q = this.route.snapshot.queryParamMap;
+    return Object.fromEntries(q.keys.filter(k => k.startsWith('f.') && k.length > 2).map(k => [k.slice(2), q.get(k) ?? '']));
+  });
 }
 
 /** In place of `crudRoutes`: the same addresses, for phones too. */
