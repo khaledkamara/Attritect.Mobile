@@ -49,18 +49,19 @@ jobs:
           df -h / | tail -1; tail -40 $LOG; exit 1
 
       - name: Build the release app
-        working-directory: example
+        working-directory: flutter/example
         run: |
           flutter pub get
           flutter build apk --release --split-per-abi --dart-define=STORE=sqlite
           ls -l build/app/outputs/flutter-apk/*.apk | awk '{printf "| %s | %.1f MB |\n", $9, $5/1048576}' | sed 's#build/app/outputs/flutter-apk/##' > $RUNNER_TEMP/sizes.txt
 
       - name: Test on the phone
-        working-directory: example
+        working-directory: flutter/example
         run: timeout 900 flutter test integration_test -d emulator-5554
 
       - name: Release app - start, memory, crashes
-        working-directory: example
+        if: ${{ !cancelled() }}
+        working-directory: flutter/example
         run: |
           APP=io.attritect.attritect_mobile_example
           adb uninstall $APP > /dev/null || true
@@ -71,7 +72,7 @@ jobs:
             adb shell am start -W -n $APP/.MainActivity | grep TotalTime | tee -a $RUNNER_TEMP/start.txt
             sleep 4
           done
-          mkdir -p $RUNNER_TEMP/out
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk $RUNNER_TEMP/out/attritect-example.apk
           adb exec-out screencap -p > $RUNNER_TEMP/out/menu.png
           adb shell input tap 300 480; sleep 3
           adb exec-out screencap -p > $RUNNER_TEMP/out/page.png

@@ -18,11 +18,12 @@ class Server {
   int number = 0, refreshes = 0;
   String access = '', refresh = '';
 
-  String get address => 'http://127.0.0.1:${http.port}';
+  late final String address;
   void expire() => access = 'ended';
 
   Future<void> start() async {
     http = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    address = 'http://127.0.0.1:${http.port}';
     http.listen((request) async {
       final body = await utf8.decoder.bind(request).join();
       final (status, answer) = _answer(request, body.isEmpty ? const {} : jsonDecode(body) as Map);

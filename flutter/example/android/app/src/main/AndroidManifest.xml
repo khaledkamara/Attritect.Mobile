@@ -3,7 +3,7 @@
     <!-- No backup: the saved sign-in can't be read on another phone. -->
     <application
         android:allowBackup="false"
-        android:label="attritect_mobile_example"
+        android:label="Attritect example"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

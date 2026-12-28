@@ -1,9 +1,11 @@
 # Attritect.Mobile
 
-Attributes on a Dart class become a mobile list, form, search and menu, for Flutter. The attributes have the same names as in C#'s
-[Attritect](https://github.com/khaledkamara/Attritect). It works on its own, or with an Attritect API. MIT license.
+Mobile libraries for [Attritect](https://github.com/khaledkamara/Attritect): attributes on a class become a mobile list, form, search and menu.
+They work on their own, or with an Attritect API. MIT license.
 
-> Early version (0.1). Tested on a PC and in a browser, not yet on a real phone. Not on pub.dev yet.
+| Folder | For | State |
+|---|---|---|
+| [flutter](flutter) | Flutter (Dart) | Early version (0.1) |
 
 ```dart
 @CrudPage('products', group: 'Stock')
@@ -12,104 +14,7 @@ class Product {
 
   @Grid(sortable: true) @Search(Op.contains) @Field() @Required() @SafeText(80)
   String name = '';
-
-  @Lookup(Category) @Field() @Required()
-  int categoryId = 0;
-
-  @Grid(format: 'N2') @Field() @Range(0, 100000)
-  double price = 0;
 }
-
-void main() => runApp(CrudApp(title: 'Shop', source: MemorySource(pages: crudPages)));
 ```
 
-After changing a model, write `lib/crud_pages.g.dart` (add `--watch` to do it on every save):
-
-```
-dart run attritect_generator
-```
-
-## Install
-
-In `pubspec.yaml` (Flutter 3.44 or newer). Leave out `device` and `sqlite` if you don't need them:
-
-```yaml
-dependencies:
-  attritect_mobile:
-    git: https://github.com/khaledkamara/Attritect.Mobile.git
-  attritect_mobile_device:
-    git: { url: https://github.com/khaledkamara/Attritect.Mobile.git, path: device }
-  attritect_mobile_sqlite:
-    git: { url: https://github.com/khaledkamara/Attritect.Mobile.git, path: sqlite }
-
-dev_dependencies:
-  attritect_generator:
-    git: { url: https://github.com/khaledkamara/Attritect.Mobile.git, path: generator }
-
-dependency_overrides: # one copy of attritect_mobile for all of them
-  attritect_mobile:
-    git: https://github.com/khaledkamara/Attritect.Mobile.git
-```
-
-See it first: in `example`, run `flutter run`. It needs no server.
-
-## Where rows come from
-
-| Source | Use |
-|---|---|
-| `MemorySource(pages: crudPages)` | Demos and tests. Rows are lost when the app closes. |
-| `SqliteSource(pages: crudPages)` | Rows stay on the phone, without a server. Package `attritect_mobile_sqlite` (folder `sqlite`). Not for browsers. |
-| `ApiSource('https://...')` | An Attritect API. Pages declared in C# appear without any Dart. |
-| Your class extending `CrudSource` (or `LocalSource`, which checks the rules for you) | Anything else. |
-
-`MemorySource` and `SqliteSource` check the same rules and pass the same tests, so one can replace the other.
-
-`SqliteSource` makes its tables from the classes. A new property adds its column when the app starts, and old rows get the value the class starts with (dates stay empty). Renaming a property makes a new, empty column; the old values stay in the file. Letter case is ignored in searches for English letters only. Rows are not encrypted.
-
-## With a server
-
-```dart
-const api = 'https://api.example.com';
-
-void main() => runApp(CrudApp(
-      files: DeviceFiles(),
-      source: ApiSource(
-        api,
-        auth: CrudAuth.server(api, store: SecureTokenStore()),
-        cache: DeviceCache(),
-        history: true,
-        importExport: true,
-      ),
-    ));
-```
-
-- **People sign in once.** On the server, add the C# package `Attritect.SignIn` (`AddCrudSignIn`, `MapCrudSignIn`; it comes with the next Attritect release). The app then gets a new access token by itself. No connection never signs anyone out; a new password, a disabled user or a stolen token does. For another endpoint: `CrudAuth(loginUrl, refreshUrl, tokenPath)`.
-- `cache` keeps the menu and page descriptions, so pages open at once. Changes on the server show at the next opening. Rows are never kept, and signing out empties it.
-- `history` needs the Audit packages on the server, `importExport` the ImportExport packages. Deleted rows appear by themselves on soft-delete pages, and "Permissions" on the Roles page.
-- `DeviceFiles`, `SecureTokenStore` and `DeviceCache` are in `attritect_mobile_device` (folder `device`). Android: set `android:allowBackup="false"` in the manifest.
-
-Try the example with your own API: `flutter run --dart-define=API=http://10.0.2.2:5199` (`10.0.2.2` is your PC, seen from the Android emulator).
-
-## Attributes
-
-- Class: `@CrudPage(id, title, itemTitle, group, defaultSort, lookupText, readOnly)`
-- Show: `@Grid(title, sortable, format)`, `@Field(label, type, placeholder)`, `@Search(Op)`
-- Link: `@Lookup(Page)`, `@Parent(Page)`
-- Rules: `@Required()`, `@MinLength(n)`, `@MaxLength(n)`, `@SafeText(n)`, `@Range(min, max)`, `@Pattern(regex)`, `@Email()`, `@Unique()`
-
-Property types: `String`, `int`, `double`, `num`, `bool`, `DateTime` and enums. Give each a starting value or make it nullable.
-
-## Change one thing
-
-- One input: `CrudApp(fields: {'products.color': (context, field, value, onChanged) => ...})`
-- One page's rows: `CrudApp(rows: {'products': (context, schema, row) => ...})`
-- Languages: `CrudApp(languages: ['en', 'ar-SA'])` and `texts: {'ar': {'Products': 'المنتجات'}}` on the source
-- Rows as objects in your own code: `await source.items(productsPage)`
-
-## Folders
-
-`lib/src/data` sources and rules, `format` numbers, dates and Hijri, `schema` the page description, `widgets` the screens, `generator` the command, `sqlite` rows on the phone, `device` secure storage and files, `example` a full app, `tool` scripts for generated tables and texts.
-
-## Not here yet
-
-Offline editing of a server's rows. Deleted rows, history and files with `MemorySource` and `SqliteSource`. Buttons for your own `[RowAction]`s.
+Install steps and the full guide: [flutter/README.md](flutter/README.md).
