@@ -7,7 +7,7 @@ namespace Microsoft.Extensions.DependencyInjection;
 /// <summary>The phone side of the engine's pages.</summary>
 public static class MobilePagesExtensions
 {
-    /// <summary>Sends what <c>[MobileCard]</c> and <c>[Offline]</c> say with each page's schema: <c>AddCrudEngine(...).AddMobilePages()</c>.</summary>
+    /// <summary>Sends what <c>[MobileCard]</c>, <c>[CallButton]</c> and <c>[Offline]</c> say with each page's schema: <c>AddCrudEngine(...).AddMobilePages()</c>.</summary>
     public static CrudEngineBuilder AddMobilePages(this CrudEngineBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);

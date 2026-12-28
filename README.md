@@ -55,6 +55,7 @@ The page class is written once. The engine serves its schema, Attritect.Pro.Ui d
 |---|---|
 | `[Grid]` | A card per row: the first text is its name, the first choice or yes/no its state, then up to three lines. Pressing it shows every column |
 | `[MobileCard]` | Chooses the card instead: see below |
+| `[CallButton]` on a `[Grid]` text | A button on the card, and beside the number, that calls it. Works without a connection to the server |
 | `[Offline]` | The list opens without a connection, to read: see below |
 | `[Search]` | The first text search is always on the screen; the others, and the sorting, are in a sheet |
 | `[Field]`, validation | A form on the whole screen, with the server's message beside each field. Closing asks first when something was typed |

@@ -18,7 +18,7 @@
     <AssemblyName>$(EngineName).Pro.$(MSBuildProjectName)</AssemblyName>
     <RootNamespace>$(AssemblyName)</RootNamespace>
 
-    <VersionPrefix>0.3.0</VersionPrefix>
+    <VersionPrefix>0.4.0</VersionPrefix>
 
     <PackageId>$(AssemblyName)</PackageId>
     <Authors>$(EngineName) contributors</Authors>

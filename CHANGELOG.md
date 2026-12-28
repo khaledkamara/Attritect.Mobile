@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0 (`@attritect/pro-mobile-angular`), 0.4.0 (.NET)
+
+- `[CallButton]` on a phone number's column puts a button on each row that calls it.
+
 ## 0.4.0 (`@attritect/pro-mobile-angular`), 0.3.0 (.NET)
 
 - `[Offline]` on a `[CrudPage]` class keeps its list on the phone, to read without a connection. `provideOfflineLists` says whose it is, `forgetLists` removes it.

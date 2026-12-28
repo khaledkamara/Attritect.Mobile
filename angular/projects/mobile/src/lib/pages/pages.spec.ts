@@ -3,7 +3,7 @@ import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@a
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { PageSchema, provideCrudUi } from '@attritect/pro-ui-angular';
-import { cardLayout } from './card';
+import { callLink, cardLayout } from './card';
 import { plain } from './lookup';
 import { MobilePageView } from './page-view';
 import { mobileText } from './texts';
@@ -74,6 +74,14 @@ describe('MobilePageView', () => {
     expect(first.querySelector('b')!.textContent).toBe('+20100');
     expect(first.querySelector('.badge')).toBeNull();
     expect([...first.querySelectorAll('.line')].map(l => l.querySelector('.muted')?.textContent ?? '')).toEqual(['', 'Open', 'On', 'Kind']);
+  });
+
+  it('calls the number of a row that has one', async () => {
+    const { el, settle } = await mount({ calls: ['teacher'] } as Partial<PageSchema>);
+    expect([...el.querySelectorAll('.cards li')].map(li => li.querySelector('.call')?.getAttribute('href') ?? null)).toEqual(['tel:+20100', null]);
+    expect(el.querySelector('.call')!.getAttribute('aria-label')).toBe('Call: A');
+    el.querySelector<HTMLElement>('.card')!.click(); await settle();
+    expect([...el.querySelectorAll('dd a')].map(a => a.getAttribute('href'))).toEqual(['tel:+20100']);
   });
 
   it('adds the next rows under the ones that are there', async () => {
@@ -176,6 +184,10 @@ describe('MobilePageView', () => {
 it('a page without a text column still has cards', () => {
   const number = { name: 'n', title: 'N', type: 'integer', sortable: false };
   expect(cardLayout({ columns: [number] })).toMatchObject({ title: number, badge: null, lines: [] });
+});
+
+it('only a number can be called', () => {
+  expect(['+20 100-000 (0001)', '٠١٠٠٠٠٠', '16000', 'none', '12', '', null, 'javascript:123', '*123#'].map(callLink)).toEqual(['tel:+201000000001', 'tel:0100000', 'tel:16000', null, null, null, null, null, null]);
 });
 
 it('a column of the card that this person may not see is left out', () => {

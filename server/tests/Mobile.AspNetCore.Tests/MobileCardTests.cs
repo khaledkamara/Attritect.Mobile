@@ -30,7 +30,7 @@ public class VisitModel
 
     [Grid, MobileCard(CardPart.Title)] public string Guest { get; set; } = "";
 
-    [Grid, MobileCard(Order = 1)] public string Phone { get; set; } = "";
+    [Grid, MobileCard(Order = 1), CallButton] public string Phone { get; set; } = "";
 
     [Grid, MobileCard(CardPart.Badge)] public bool Paid { get; set; }
 
@@ -95,7 +95,12 @@ public sealed class MobileCardTests
         var schema = await SchemaAsync("plain", "crud:*");
         Assert.False(schema.TryGetProperty("card", out _));
         Assert.False(schema.TryGetProperty("offline", out _));
+        Assert.False(schema.TryGetProperty("calls", out _));
     }
+
+    [Fact]
+    public async Task The_schema_says_which_column_to_call() =>
+        Assert.Equal("phone", Assert.Single((await SchemaAsync("visits", "crud:*")).GetProperty("calls").EnumerateArray()).GetString());
 
     [Fact]
     public async Task The_schema_says_that_the_list_is_kept() =>
@@ -106,6 +111,7 @@ public sealed class MobileCardTests
     {
         Assert.Contains("NoColumn.Place has [MobileCard] but no [Grid]", Mistake(typeof(NoColumn)), StringComparison.Ordinal);
         Assert.Contains("TwoTitles has more than one [MobileCard(CardPart.Title)]: Guest, Place", Mistake(typeof(TwoTitles)), StringComparison.Ordinal);
+        Assert.Contains("NoText.GuestId has [CallButton], but it is not a text column", Mistake(typeof(NoText)), StringComparison.Ordinal);
         Assert.Contains("TooMany has [Offline(MaxRows = 5000)]", Mistake(typeof(TooMany)), StringComparison.Ordinal);
         Assert.Contains("NoList has [Offline], but its list needs a GuestId", Mistake(typeof(NoList)), StringComparison.Ordinal);
 
@@ -122,6 +128,14 @@ public sealed class MobileCardTests
         [Grid] public string Guest { get; set; } = "";
 
         [MobileCard] public string Place { get; set; } = "";
+    }
+
+    [CrudPage("no-text", Entity = typeof(Visit))]
+    private sealed class NoText
+    {
+        public int Id { get; set; }
+
+        [Grid, CallButton] public int GuestId { get; set; }
     }
 
     [CrudPage("too-many", Entity = typeof(Visit)), Offline(MaxRows = 5000)]

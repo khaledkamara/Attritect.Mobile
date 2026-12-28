@@ -22,13 +22,14 @@ public sealed record CardLineSchema(string Name, bool ShowLabel);
 public sealed record OfflineSchema(int MaxRows);
 
 /// <summary>
-/// Reads <see cref="MobileCardAttribute"/> and <see cref="OfflineAttribute"/> from every page, and adds <c>card</c> and
-/// <c>offline</c> to a page's schema when it is written as JSON. A mistake in a class stops the application from starting, and says which class.
+/// Reads <see cref="MobileCardAttribute"/>, <see cref="CallButtonAttribute"/> and <see cref="OfflineAttribute"/> from every page, and
+/// adds <c>card</c>, <c>calls</c> and <c>offline</c> to a page's schema when it is written as JSON. A mistake in a class stops the application from starting, and says which class.
 /// </summary>
 public class MobilePages
 {
     private readonly Dictionary<string, CardSchema> _cards = new(StringComparer.Ordinal);
     private readonly Dictionary<string, OfflineSchema> _offline = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, IReadOnlyList<string>> _calls = new(StringComparer.Ordinal);
 
     /// <summary>Reads the attributes of all pages.</summary>
     /// <exception cref="InvalidOperationException">A marked property is no column, two are the title or the badge, or a page can't be kept.</exception>
@@ -38,6 +39,7 @@ public class MobilePages
         foreach (var page in registry.Pages)
         {
             if (ReadCard(page) is { } card) _cards.Add(page.Id, card);
+            if (ReadCalls(page) is { Count: > 0 } calls) _calls.Add(page.Id, calls);
             if (ReadOffline(page) is { } offline) _offline.Add(page.Id, offline);
         }
     }
@@ -52,6 +54,15 @@ public class MobilePages
         return new CardSchema(Shown(card.Title), Shown(card.Badge), [.. card.Lines.Where(l => shown.Contains(l.Name))]);
 
         string? Shown(string? name) => name is not null && shown.Contains(name) ? name : null;
+    }
+
+    /// <summary>The columns to call that the caller may see, or null when there are none.</summary>
+    public virtual IReadOnlyList<string>? CallsFor(PageSchema schema)
+    {
+        ArgumentNullException.ThrowIfNull(schema);
+        if (!_calls.TryGetValue(schema.Page, out var calls)) return null;
+        var shown = calls.Where(name => schema.Columns.Any(c => c.Name == name)).ToList();
+        return shown.Count > 0 ? shown : null;
     }
 
     /// <summary>Whether a phone keeps the page's list, or null when the class says nothing.</summary>
@@ -69,6 +80,7 @@ public class MobilePages
         {
             if (type.Type != typeof(PageSchema)) return;
             Add(type, "card", CardFor);
+            Add(type, "calls", CallsFor);
             Add(type, "offline", OfflineFor);
         });
 
@@ -79,6 +91,14 @@ public class MobilePages
             property.ShouldSerialize = (_, value) => value is not null;
             type.Properties.Add(property);
         }
+    }
+
+    private static List<string> ReadCalls(PageMetadata page)
+    {
+        var marked = page.Properties.Where(p => p.Property.IsDefined(typeof(CallButtonAttribute))).ToList();
+        if (marked.Find(p => p.Grid is null || p.ClrType != typeof(string)) is { } wrong)
+            throw new InvalidOperationException($"{page.ModelType.Name}.{wrong.Name} has [CallButton], but it is not a text column. Put it on a string with [Grid].");
+        return [.. marked.Select(p => p.JsonName)];
     }
 
     private static OfflineSchema? ReadOffline(PageMetadata page)

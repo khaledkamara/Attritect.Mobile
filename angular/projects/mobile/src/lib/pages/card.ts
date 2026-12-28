@@ -21,4 +21,15 @@ export function cardLayout(schema: Pick<PageSchema, 'columns'> & { card?: CardSc
   return { title: firstText, badge, lines: columns.filter(c => c !== firstText && c !== badge).map(column => ({ column, showLabel: true })), most: 3 };
 }
 
+/** The columns that `[CallButton]` marks. */
+export const callsOf = (schema: object | null | undefined): string[] => (schema as { calls?: string[] } | null | undefined)?.calls ?? [];
+
+/** An address that starts a call, or null when the text is no number. A number may be written with spaces, dashes, or Arabic digits. */
+export function callLink(value: unknown): string | null {
+  const text = String(value ?? '').normalize('NFKC').replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) & 15)).trim();
+  if (!/^[\p{Cf}\s]*\+?[\d\s().\-\p{Cf}]+$/u.test(text)) return null;
+  const digits = text.replace(/\D/g, '');
+  return digits.length < 3 ? null : `tel:${text.includes('+') ? '+' : ''}${digits}`;
+}
+
 export const isEmpty = (row: CrudRow, column: ColumnSchema): boolean => [null, undefined, ''].includes(row[column.name] as null);

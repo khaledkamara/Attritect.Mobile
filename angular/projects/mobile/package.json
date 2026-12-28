@@ -1,6 +1,6 @@
 {
   "name": "@attritect/pro-mobile-angular",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "license": "SEE LICENSE IN LICENSE.txt",
   "peerDependencies": {
     "@angular/common": "^22.3.0",

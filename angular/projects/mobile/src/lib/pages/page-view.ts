@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, InjectionToken, computed, inject, signal } from '@angular/core';
 import { ColumnSchema, CrudAccessMessage, CrudApi, CrudDeletedRows, CrudFile, CrudHijriDate, CrudHistory, CrudPageView, CrudRow, LookupItem, RowActionSchema, SearchSchema, saveFile } from '@attritect/pro-ui-angular';
-import { CardLine, cardLayout, isEmpty } from './card';
+import { CardLine, callLink, callsOf, cardLayout, isEmpty } from './card';
 import { MobileForm } from './form';
 import { MobileLookup } from './lookup';
 import { KeptList, OFFLINE_PERSON, OfflineLists, offlineApi, offlineOf } from './offline';
@@ -49,7 +49,7 @@ export const SAVE_FILE = new InjectionToken<(file: CrudFile) => unknown>('SAVE_F
             <li><button class="card" type="button" aria-haspopup="dialog" (click)="look(row)">
               <span class="name"><b>{{ show(row[card().title.name], card().title) || '—' }}</b>@if (badge(row); as b) { <span class="badge">{{ b }}</span> }</span>
               @for (l of lines(row); track l.column.name) { @let c = l.column; <span class="line">@if (l.showLabel || c.type === 'boolean') { <span class="muted">{{ c.title }}</span> } <bdi [attr.dir]="way(row, c)">{{ show(row[c.name], c) }}</bdi></span> }
-            </button></li>
+            </button>@if (callOf(row); as to) { <a class="call" [href]="to" [attr.aria-label]="t('Call') + ': ' + show(row[card().title.name], card().title)"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z" /></svg></a> }</li>
           }
         </ul>
         @if (loaded() && !rows().length && !message()) { <p class="muted none">{{ t(active() || (quick() && filter(quick()!.name)) ? 'Nothing found.' : 'Nothing here yet.') }}</p> }
@@ -61,7 +61,7 @@ export const SAVE_FILE = new InjectionToken<(file: CrudFile) => unknown>('SAVE_F
           <dialog class="low" mobileSheet (dismissed)="opened.set(null)" aria-labelledby="am-row-title">
             <div class="in">
               <div class="top"><h2 id="am-row-title">{{ show(row[card().title.name], card().title) || s.itemTitle }}</h2><button class="btn" type="button" (click)="opened.set(null)">{{ t('Close') }}</button></div>
-              <dl>@for (c of s.columns; track c.name) { @if (c !== card().title && !empty(row, c)) { <div><dt>{{ c.title }}</dt><dd><bdi [attr.dir]="way(row, c)">{{ c.type === 'boolean' ? t(row[c.name] ? 'Yes' : 'No') : show(row[c.name], c) }}</bdi></dd></div> } }</dl>
+              <dl>@for (c of s.columns; track c.name) { @if (c !== card().title && !empty(row, c)) { <div><dt>{{ c.title }}</dt><dd><bdi [attr.dir]="way(row, c)">{{ c.type === 'boolean' ? t(row[c.name] ? 'Yes' : 'No') : show(row[c.name], c) }}</bdi>@if (callTo(row, c.name); as to) { <a class="btn" [href]="to" [attr.aria-label]="t('Call') + ': ' + show(row[c.name], c)">{{ t('Call') }}</a> }</dd></div> } }</dl>
               @if (confirmDelete() === idOf(row)) {
                 <p role="alert" class="ask">{{ t('Delete?') }}</p>
                 <div class="acts"><button class="btn danger" type="button" [disabled]="busy()" (click)="drop(row)">{{ t('Delete') }}</button><button class="btn" type="button" (click)="confirmDelete.set(null)">{{ t('Cancel') }}</button></div>
@@ -139,11 +139,13 @@ export const SAVE_FILE = new InjectionToken<(file: CrudFile) => unknown>('SAVE_F
     .tools { display: flex; gap: 8px; } .tools:empty { display: none; } .tools input { flex: 1; min-inline-size: 0; box-sizing: border-box; min-height: 48px; padding: 8px 14px; font-size: 1rem; border: 1px solid var(--ae-border); border-radius: var(--ae-radius); background: var(--ae-bg); color: var(--ae-text); } .tools .btn { padding-inline: 14px; flex: none; }
     .count { min-inline-size: 22px; padding-inline: 4px; box-sizing: border-box; border-radius: 11px; background: var(--ae-primary); color: var(--ae-primary-text); font-size: 0.85rem; line-height: 22px; text-align: center; }
     .cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-    .card { inline-size: 100%; display: grid; gap: 4px; padding: 14px 16px; text-align: start; background: var(--ae-surface); color: inherit; border: 0; border-radius: calc(var(--ae-radius) + 4px); cursor: pointer; }
+    .cards li { display: flex; align-items: center; background: var(--ae-surface); border-radius: calc(var(--ae-radius) + 4px); }
+    .call { flex: none; display: grid; place-items: center; inline-size: 48px; block-size: 48px; margin-inline-end: 8px; border-radius: 50%; color: var(--ae-primary); }
+    .card { flex: 1; min-inline-size: 0; display: grid; gap: 4px; padding: 14px 16px; text-align: start; background: none; color: inherit; border: 0; border-radius: calc(var(--ae-radius) + 4px); cursor: pointer; }
     .name { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 1.05rem; } .name b { font-weight: 600; overflow-wrap: anywhere; min-inline-size: 0; } .badge { flex: none; font-size: 0.85rem; color: var(--ae-primary); }
     .line { display: flex; gap: 8px; font-size: 0.93rem; } .line .muted { flex: none; } .line bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .none { margin: 0; text-align: center; font-size: 0.93rem; } .wide { inline-size: 100%; } .ask { margin: 0; }
-    dl { margin: 0; display: grid; } dl div { display: grid; grid-template-columns: minmax(90px, 1fr) 2fr; gap: 12px; padding: 10px 0; border-block-end: 1px solid var(--ae-border); } dt { color: var(--ae-muted); } dd { margin: 0; overflow-wrap: anywhere; }
+    dl { margin: 0; display: grid; } dl div { display: grid; grid-template-columns: minmax(90px, 1fr) 2fr; gap: 12px; padding: 10px 0; border-block-end: 1px solid var(--ae-border); } dt { color: var(--ae-muted); } dd { margin: 0; overflow-wrap: anywhere; } dd:has(.btn) { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block: -6px; } dd .btn { flex: none; padding-inline: 12px; min-height: 44px; }
     .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }`],
 })
 export class MobilePageView extends CrudPageView {
@@ -217,6 +219,8 @@ export class MobilePageView extends CrudPageView {
   protected badge(row: CrudRow): string { const c = this.card().badge; return !c || isEmpty(row, c) ? '' : c.type === 'boolean' ? (row[c.name] === true ? c.title : '') : this.show(row[c.name], c); }
   /** A phone number has no letters to show its direction: its plus sign would end up on the wrong side. A date brings its own marks. */
   protected way(row: CrudRow, c: ColumnSchema): string { return c.type === 'string' && !/\p{L}/u.test(this.show(row[c.name], c)) ? 'ltr' : 'auto'; }
+  protected callTo(row: CrudRow, name: string): string | null { return callsOf(this.schema()).includes(name) ? callLink(row[name]) : null; }
+  protected callOf(row: CrudRow): string | null { for (const name of callsOf(this.schema())) { const to = callLink(row[name]); if (to) return to; } return null; }
   protected yesNo(): LookupItem[] { return [{ value: 'true', text: this.t('Yes') }, { value: 'false', text: this.t('No') }]; }
 
   /** A filter on a row of another page: the form knows which page. */
