@@ -1,4 +1,5 @@
 import 'package:attritect_mobile/attritect_mobile.dart';
+import 'package:attritect_mobile_sqlite/attritect_mobile_sqlite.dart';
 import 'package:flutter/widgets.dart';
 
 import 'crud_pages.g.dart';
@@ -8,39 +9,52 @@ import 'models/product.dart';
 
 // flutter run --dart-define=API=http://10.0.2.2:5199 uses a server instead of sample data.
 const api = String.fromEnvironment('API');
+// flutter run --dart-define=STORE=sqlite keeps rows on the phone (not in a browser).
+const store = String.fromEnvironment('STORE');
 const login = String.fromEnvironment('LOGIN');
 
 void main() => runApp(CrudApp(
       title: 'Shop',
       languages: const ['en', 'ar-SA'],
-      source: api.isEmpty ? sampleData() : ApiSource(api, texts: arabic, auth: CrudAuth(loginUrl: login)),
+      source: api.isNotEmpty
+          ? ApiSource(api, texts: arabic, auth: CrudAuth(loginUrl: login))
+          : store == 'sqlite'
+              ? SqliteSource(pages: crudPages, texts: arabic)
+              : sampleData(),
     ));
 
-MemorySource sampleData() => MemorySource(pages: crudPages, texts: arabic)
-  ..add(customersPage, [
+MemorySource sampleData() {
+  final source = MemorySource(pages: crudPages, texts: arabic);
+  addSamples(source);
+  return source;
+}
+
+Future<void> addSamples(LocalSource source) async {
+  await source.add(customersPage, [
     for (var i = 1; i <= 2000; i++)
       Customer()
         ..name = 'Customer ${'$i'.padLeft(4, '0')}'
         ..email = 'c$i@example.com'
         ..active = i % 4 != 0
         ..joined = DateTime(2020).add(Duration(days: i)),
-  ])
-  ..add(ordersPage, [
+  ]);
+  await source.add(ordersPage, [
     for (var i = 1; i <= 60; i++)
       Order()
         ..customerId = i % 3 + 1
         ..amount = i * 12.5
         ..status = OrderStatus.values[i % 3]
         ..placed = DateTime(2026, 1, 1, 9).add(Duration(days: i)),
-  ])
-  ..add(categoriesPage, [for (final name in ['Books', 'Games', 'Tools']) Category()..name = name])
-  ..add(productsPage, [
+  ]);
+  await source.add(categoriesPage, [for (final name in ['Books', 'Games', 'Tools']) Category()..name = name]);
+  await source.add(productsPage, [
     for (var i = 1; i <= 40; i++)
       Product()
         ..name = 'Product $i'
         ..categoryId = i % 3 + 1
         ..price = i * 9.95,
   ]);
+}
 
 const arabic = {
   'ar': {

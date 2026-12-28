@@ -31,8 +31,13 @@ dart run attritect_generator
 | Source | Use |
 |---|---|
 | `MemorySource(pages: crudPages)` | Demos and tests. Rows are lost when the app closes. |
+| `SqliteSource(pages: crudPages)` | Rows stay on the phone, without a server. Package `attritect_mobile_sqlite` (folder `sqlite`). Not for browsers. |
 | `ApiSource('https://...', auth: CrudAuth(loginUrl: '...'))` | An Attritect API. Pages declared in C# appear without any Dart. |
-| Your class extending `CrudSource` | Anything else. |
+| Your class extending `CrudSource` (or `LocalSource`, which checks the rules for you) | Anything else. |
+
+`MemorySource` and `SqliteSource` check the same rules and pass the same tests, so one can replace the other.
+
+`SqliteSource` makes its tables from the classes. A new property adds its column when the app starts, and old rows get the value the class starts with (dates stay empty). Renaming a property makes a new, empty column; the old values stay in the file. Letter case is ignored in searches for English letters only. Rows are not encrypted.
 
 ## Attributes
 
@@ -53,8 +58,8 @@ Property types: `String`, `int`, `double`, `num`, `bool`, `DateTime` and enums. 
 
 ## Folders
 
-`lib/src/data` sources and rules, `format` numbers, dates and Hijri, `schema` the page description, `widgets` the screens, `generator` the command, `example` a full app, `tool` scripts for generated tables and texts.
+`lib/src/data` sources and rules, `format` numbers, dates and Hijri, `schema` the page description, `widgets` the screens, `generator` the command, `sqlite` storage on the phone, `example` a full app, `tool` scripts for generated tables and texts.
 
 ## Not here yet
 
-SQLite storage, deleted rows, history, import and export, saving page descriptions on the phone, offline editing.
+Deleted rows, history, import and export, saving page descriptions on the phone, offline editing.

@@ -3,11 +3,12 @@ import 'package:attritect_mobile_example/crud_pages.g.dart';
 import 'package:attritect_mobile_example/main.dart';
 import 'package:attritect_mobile_example/models/customer.dart';
 import 'package:attritect_mobile_example/models/order.dart';
+import 'package:attritect_mobile_sqlite/attritect_mobile_sqlite.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
-  late MemorySource source;
-  setUp(() => source = sampleData());
+  sqfliteFfiInit();
 
   group('generated pages', () {
     test('attributes become the page', () {
@@ -36,7 +37,19 @@ void main() {
     });
   });
 
-  group('memory source', () {
+  // Every source on the phone passes the same tests, so changing one for another changes nothing for people.
+  localSourceTests('memory', () => MemorySource(pages: crudPages, texts: arabic));
+  localSourceTests('sqlite', () => SqliteSource(pages: crudPages, texts: arabic, file: inMemoryDatabasePath, factory: databaseFactoryFfiNoIsolate));
+}
+
+void localSourceTests(String name, LocalSource Function() create) {
+  late LocalSource source;
+  setUp(() async => await addSamples(source = create()));
+  tearDown(() async {
+    if (source case final SqliteSource sqlite) await sqlite.close();
+  });
+
+  group(name, () {
     test('search, sort and paging', () async {
       final result = await source.list('customers', const CrudQuery(size: 10, sort: SortSchema('joined', descending: true), filters: {'name': '000', 'active': 'true'}));
       expect(result.value!.total, 7); // 0001-0009 without 4 and 8
@@ -79,6 +92,42 @@ void main() {
     test('lookups search, and label chosen values', () async {
       expect((await source.lookup('categories', search: 'oo')).value!.map((i) => i.text), ['Books', 'Tools']);
       expect((await source.lookup('categories', ids: ['2'])).value!.single.text, 'Games');
+    });
+
+    test('typed characters are only text, never part of a query', () async {
+      for (final typed in ['%', '_', "' OR 1=1 --", r'\']) {
+        expect((await source.list('customers', CrudQuery(filters: {'name': typed}))).value!.total, 0, reason: typed);
+        expect((await source.lookup('customers', search: typed)).value, isEmpty, reason: typed);
+      }
+      await source.save('categories', null, {'name': "50% '_ off"});
+      expect((await source.lookup('categories', search: "% '_")).value!.single.text, "50% '_ off");
+      expect((await source.list('customers', const CrudQuery(size: 1, sort: SortSchema('name; DROP TABLE customers')))).value!.items, hasLength(1));
+    });
+
+    test('equal values keep one order, so no row is on two pages', () async {
+      final seen = <Object?>{};
+      for (var page = 1; page <= 4; page++) {
+        final rows = await source.list('orders', CrudQuery(page: page, size: 15, sort: const SortSchema('status', descending: true)));
+        seen.addAll(rows.value!.items.map((r) => r['id']));
+        expect(rows.value!.total, 60);
+      }
+      expect(seen, hasLength(60));
+      expect((await source.list('orders', const CrudQuery(page: 9, size: 15))).value!.total, 60, reason: 'past the end');
+    });
+
+    test('values come back as they were saved', () async {
+      final values = {'customerId': 2, 'placed': '2026-03-04T05:06', 'amount': 12.25, 'status': 2};
+      final saved = (await source.save('orders', null, values)).value!;
+      final row = (await source.get('orders', '${saved['id']}')).value!;
+      expect({for (final key in values.keys) key: row[key]}, values);
+      expect((await source.get('customers', '4')).value!['active'], false);
+    });
+
+    test('missing rows and unknown pages are 404', () async {
+      expect((await source.get('customers', '99999')).status, 404);
+      expect((await source.delete('customers', '99999')).status, 404);
+      expect((await source.save('customers', '99999', {'name': 'A', 'joined': '2026-01-01'})).status, 404);
+      expect((await source.list('nope', const CrudQuery())).status, 404);
     });
 
     test('rows as objects', () async {

@@ -1,0 +1,21 @@
+name: attritect_mobile_sqlite
+description: Keeps the rows of attritect_mobile pages on the phone, in SQLite.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.12.0
+  flutter: ">=3.44.0"
+
+dependencies:
+  attritect_mobile:
+    path: ..
+  flutter:
+    sdk: flutter
+  sqflite: ^2.4.0
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+  sqflite_common_ffi: ^2.3.0

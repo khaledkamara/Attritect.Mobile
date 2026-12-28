@@ -1,7 +1,10 @@
 import 'package:attritect_mobile/attritect_mobile.dart';
+import 'package:attritect_mobile_example/crud_pages.g.dart';
 import 'package:attritect_mobile_example/main.dart';
+import 'package:attritect_mobile_sqlite/attritect_mobile_sqlite.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 Future<void> open(WidgetTester tester, {List<String> languages = const ['en', 'ar-SA'], Map<String, FieldBuilder> fields = const {}}) async {
   await tester.pumpWidget(CrudApp(title: 'Shop', source: sampleData(), languages: languages, fields: fields));
@@ -107,6 +110,24 @@ void main() {
     await tap(tester, find.text('20'));
     await tap(tester, find.text('حسنًا'));
     expect(find.text('1441/05/20 AH'), findsOneWidget);
+  });
+
+  testWidgets('the same app on SQLite', (tester) async {
+    sqfliteFfiInit();
+    final source = SqliteSource(pages: crudPages, file: inMemoryDatabasePath, factory: databaseFactoryFfiNoIsolate);
+    await tester.pumpWidget(CrudApp(source: source));
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Categories'));
+    expect(find.text('Nothing here yet.'), findsOneWidget);
+    await tap(tester, find.byType(FloatingActionButton));
+    await tester.enterText(find.byType(TextField), 'موسيقى');
+    await tap(tester, find.text('Save'));
+    expect(find.text('موسيقى'), findsOneWidget);
+    await tap(tester, find.byType(FloatingActionButton));
+    await tester.enterText(find.byType(TextField), 'موسيقى');
+    await tap(tester, find.text('Save'));
+    expect(find.text('Name is already used.'), findsOneWidget);
+    await source.close();
   });
 
   testWidgets('one input can be replaced', (tester) async {
