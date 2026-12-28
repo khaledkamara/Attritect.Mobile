@@ -28,6 +28,11 @@ describe('BackButton', () => {
     dialog.setAttribute('open', '');
     dialog.close = vi.fn();
     document.body.append(dialog);
+    const refuse = (e: Event) => e.preventDefault();
+    dialog.addEventListener('cancel', refuse);
+    button.press(true);
+    expect(dialog.close).not.toHaveBeenCalled();
+    dialog.removeEventListener('cancel', refuse);
     button.press(true);
     dialog.remove();
     expect(dialog.close).toHaveBeenCalled();

@@ -19,6 +19,7 @@ wrapped with [Capacitor](https://capacitorjs.com) for Android and iOS.
 | `DailyNotice` | One notice a day, made by the phone: no server and no push keys. It goes quiet after 14 days without opening the app |
 | `onAppSwitch` | When the person leaves the app or comes back |
 | `Shelf` (from `@attritect/pro-mobile-angular/shelf`) | JSON kept on the device by name, for working offline. It works on the web too, and brings no phone code with it |
+| `mobileCrudRoutes`, `MobilePageView` (from `@attritect/pro-mobile-angular/pages`) | Every `[CrudPage]` as phone screens, from the same schema as the web admin |
 | `testing/fake-phone.js` | Stands in for the native side, to test an app's phone build in an ordinary browser |
 
 Not here yet: speech recognition on the phone, and server push.
@@ -44,6 +45,32 @@ provideMobile({ server: 'https://app.example.com', homes: ['/', '/login'] }),
 
 The app's `package.json` must list the Capacitor plugins that the package names as peer dependencies: `cap sync` reads that file only.
 Android needs `ACCESS_NETWORK_STATE` in the manifest, or the page is never told that the connection is back.
+
+## Screens from `[CrudPage]`
+
+The page class is written once. The engine serves its schema, Attritect.Pro.Ui draws it as a table, and this package draws it for a phone:
+
+| On the class | On the phone |
+|---|---|
+| `[Grid]` | A card per row: the first text is its name, the first choice or yes/no its state, then up to three lines. Pressing it shows every column |
+| `[Search]` | The first text search is always on the screen; the others, and the sorting, are in a sheet |
+| `[Field]`, validation | A form on the whole screen, with the server's message beside each field. Closing asks first when something was typed |
+| `[Lookup]` | The phone's own list up to 12 rows, else a sheet with a search that forgives Arabic letter forms |
+| `[RowAction]`, `[Parent]`, permissions, soft delete, history, Hijri dates | As on the web |
+
+```ts
+{ path: 'admin', loadChildren: () => import('@attritect/pro-mobile-angular/pages').then(m => m.mobileCrudRoutes) }
+```
+
+Use it in place of `crudRoutes`. A wide screen still gets the web table, so one address serves both. The options and the colors are those of
+`provideCrudUi` and the `--ae-*` variables. It has no phone code in it, so a website can use it too. In a phone app, exported files need the share sheet:
+
+```ts
+{ provide: SAVE_FILE, useValue: (file: CrudFile) => handOverFile(file.blob, file.fileName) }
+```
+
+Not on the phone: importing files, choosing columns, and deleting several rows at once. The card's layout can't be chosen on the class yet; that needs
+a new attribute in the engine's schema. `angular/packages-local` holds the build of `@attritect/pro-ui-angular` that the tests use.
 
 ## Build and test
 

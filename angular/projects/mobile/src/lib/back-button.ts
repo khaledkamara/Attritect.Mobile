@@ -18,7 +18,8 @@ export class BackButton {
 
   press(canGoBack: boolean): void {
     const open = [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].at(-1);
-    if (open) open.close();
+    // As Escape does: a form with something typed in it may refuse.
+    if (open) { if (open.dispatchEvent(new Event('cancel', { cancelable: true }))) open.close(); }
     else if (this.homes.includes(this.router.url.split(/[?#]/)[0])) void App.minimizeApp();
     else if (canGoBack) this.location.back();
     else void this.router.navigateByUrl(this.homes[0], { replaceUrl: true });
