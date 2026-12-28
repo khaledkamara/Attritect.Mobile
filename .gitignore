@@ -1,0 +1,9 @@
+node_modules/
+dist/
+out/
+out-tsc/
+.angular/
+bin/
+obj/
+artifacts/
+.DS_Store

@@ -1,0 +1,21 @@
+{
+  "name": "@attritect/pro-mobile-angular",
+  "version": "0.1.0",
+  "license": "SEE LICENSE IN LICENSE.txt",
+  "peerDependencies": {
+    "@angular/common": "^22.3.0",
+    "@angular/core": "^22.3.0",
+    "@angular/router": "^22.3.0",
+    "@aparajita/capacitor-secure-storage": "^9.0.0",
+    "@capacitor/app": "^9.0.0",
+    "@capacitor/clipboard": "^9.0.0",
+    "@capacitor/core": "^9.0.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/local-notifications": "^9.0.0",
+    "@capacitor/share": "^9.0.0"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/public-api.ts"
+  }
+}

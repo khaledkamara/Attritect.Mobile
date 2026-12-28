@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/Mobile.AspNetCore/Mobile.AspNetCore.csproj" />
+  <Project Path="tests/Mobile.AspNetCore.Tests/Mobile.AspNetCore.Tests.csproj" />
+</Solution>
