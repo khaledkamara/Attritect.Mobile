@@ -1,5 +1,5 @@
 // Try the example against a real engine in a browser: node tool/serve.mjs [port] [engine address]
-// Serves example/build/web and passes /api to the engine (Attritect.Pro.Ui/demo-api: sign in with demo / demo).
+// Serves example/build/web and passes /api to the engine (any Attritect API).
 import { createServer, request } from 'node:http';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';

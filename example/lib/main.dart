@@ -9,7 +9,7 @@ import 'models/customer.dart';
 import 'models/order.dart';
 import 'models/product.dart';
 
-// flutter run --dart-define=API=http://10.0.2.2:5199 uses a server (Attritect.Pro.Ui/demo-api) instead of sample data.
+// flutter run --dart-define=API=http://10.0.2.2:5199 uses an Attritect API instead of sample data.
 const api = String.fromEnvironment('API');
 // flutter run --dart-define=STORE=sqlite keeps rows on the phone (not in a browser).
 const store = String.fromEnvironment('STORE');

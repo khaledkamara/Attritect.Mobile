@@ -1,4 +1,5 @@
-// Against the real C# server. Start Attritect.Pro.Ui/demo-api with ACCESS_SECONDS=2, then:
+// Against the real C# server. Needs an API with customers, orders and roles, the user demo / demo, and
+// access tokens that last 2 seconds; then:
 // flutter test test/live_test.dart --dart-define=API=http://localhost:5199
 import 'dart:convert';
 import 'dart:io';

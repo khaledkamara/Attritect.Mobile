@@ -1,6 +1,9 @@
-# Attritect.Pro.Mobile
+# Attritect.Mobile
 
-Attributes on a Dart class become a mobile list, form, search and menu. The attributes have the same names as in C#.
+Attributes on a Dart class become a mobile list, form, search and menu, for Flutter. The attributes have the same names as in C#'s
+[Attritect](https://github.com/khaledkamara/Attritect). It works on its own, or with an Attritect API. MIT license.
+
+> Early version (0.1). Tested on a PC and in a browser, not yet on a real phone. Not on pub.dev yet.
 
 ```dart
 @CrudPage('products', group: 'Stock')
@@ -25,6 +28,26 @@ After changing a model, write `lib/crud_pages.g.dart` (add `--watch` to do it on
 ```
 dart run attritect_generator
 ```
+
+## Install
+
+In `pubspec.yaml` (Flutter 3.44 or newer). Leave out `device` and `sqlite` if you don't need them:
+
+```yaml
+dependencies:
+  attritect_mobile:
+    git: https://github.com/khaledkamara/Attritect.Mobile.git
+  attritect_mobile_device:
+    git: { url: https://github.com/khaledkamara/Attritect.Mobile.git, path: device }
+  attritect_mobile_sqlite:
+    git: { url: https://github.com/khaledkamara/Attritect.Mobile.git, path: sqlite }
+
+dev_dependencies:
+  attritect_generator:
+    git: { url: https://github.com/khaledkamara/Attritect.Mobile.git, path: generator }
+```
+
+See it first: in `example`, run `flutter run`. It needs no server.
 
 ## Where rows come from
 
@@ -56,12 +79,12 @@ void main() => runApp(CrudApp(
     ));
 ```
 
-- **People sign in once.** On the server, add the C# package `Attritect.SignIn` (`AddCrudSignIn`, `MapCrudSignIn`). The app then gets a new access token by itself. No connection never signs anyone out; a new password, a disabled user or a stolen token does. For another endpoint: `CrudAuth(loginUrl, refreshUrl, tokenPath)`.
+- **People sign in once.** On the server, add the C# package `Attritect.SignIn` (`AddCrudSignIn`, `MapCrudSignIn`; it comes with the next Attritect release). The app then gets a new access token by itself. No connection never signs anyone out; a new password, a disabled user or a stolen token does. For another endpoint: `CrudAuth(loginUrl, refreshUrl, tokenPath)`.
 - `cache` keeps the menu and page descriptions, so pages open at once. Changes on the server show at the next opening. Rows are never kept, and signing out empties it.
 - `history` needs the Audit packages on the server, `importExport` the ImportExport packages. Deleted rows appear by themselves on soft-delete pages, and "Permissions" on the Roles page.
 - `DeviceFiles`, `SecureTokenStore` and `DeviceCache` are in `attritect_mobile_device` (folder `device`). Android: set `android:allowBackup="false"` in the manifest.
 
-Try it: start `Attritect.Pro.Ui/demo-api`, then `flutter run --dart-define=API=http://10.0.2.2:5199` (demo / demo). `test/live_test.dart` checks everything against it.
+Try the example with your own API: `flutter run --dart-define=API=http://10.0.2.2:5199` (`10.0.2.2` is your PC, seen from the Android emulator).
 
 ## Attributes
 

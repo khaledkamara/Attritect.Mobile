@@ -13,7 +13,7 @@ String show(Object? value, String type, {String? format, PageSchema schema = gre
 void main() {
   setUpAll(initializeDateFormatting);
 
-  // The same cases as the web UIs (Attritect.Pro.Ui/core), so every UI shows the same text.
+  // The same cases as the web UIs, so every UI shows the same text.
   test('query string', () {
     expect(
       queryString(page: 2, size: 20, sort: const SortSchema('name', descending: true), filters: {'name': 'a b', 'price.from': '5', 'empty': ' '}),
