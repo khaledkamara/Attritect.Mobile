@@ -1,0 +1,87 @@
+# Builds the example and runs it on an Android emulator. Start it from the Actions tab, or push to the branch android-test.
+name: Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [android-test]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android
+  cancel-in-progress: true
+
+jobs:
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      FLUTTER: 3.44.0
+      IMAGE: system-images;android-35;google_apis;x86_64
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Flutter
+        run: |
+          git clone -q --depth 1 --branch $FLUTTER https://github.com/flutter/flutter.git $RUNNER_TEMP/flutter
+          echo "$RUNNER_TEMP/flutter/bin" >> $GITHUB_PATH
+
+      - name: Build the release app
+        working-directory: example
+        run: |
+          flutter pub get
+          flutter build apk --release --split-per-abi --dart-define=STORE=sqlite
+          ls -l build/app/outputs/flutter-apk/*.apk | awk '{printf "| %s | %.1f MB |\n", $9, $5/1048576}' | sed 's#build/app/outputs/flutter-apk/##' > $RUNNER_TEMP/sizes.txt
+
+      - name: Emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          TOOLS=$ANDROID_HOME/cmdline-tools/latest/bin
+          # No licence is accepted here: if one is missing on GitHub's machine, this stops.
+          $TOOLS/sdkmanager emulator platform-tools "$IMAGE" < /dev/null
+          echo no | $TOOLS/avdmanager create avd -n phone -k "$IMAGE" -d pixel_6
+          echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
+          nohup $ANDROID_HOME/emulator/emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > $RUNNER_TEMP/emulator.log 2>&1 &
+          timeout 300 $ANDROID_HOME/platform-tools/adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+
+      - name: Test on the phone
+        working-directory: example
+        run: timeout 900 flutter test integration_test -d emulator-5554
+
+      - name: Release app - start, memory, crashes
+        working-directory: example
+        run: |
+          APP=io.attritect.attritect_mobile_example
+          adb uninstall $APP > /dev/null || true
+          adb install build/app/outputs/flutter-apk/app-x86_64-release.apk
+          adb logcat -c
+          for i in 1 2 3 4 5 6; do
+            adb shell am force-stop $APP; sleep 2
+            adb shell am start -W -n $APP/.MainActivity | grep TotalTime | tee -a $RUNNER_TEMP/start.txt
+            sleep 4
+          done
+          mkdir -p $RUNNER_TEMP/out
+          adb exec-out screencap -p > $RUNNER_TEMP/out/menu.png
+          adb shell input tap 300 480; sleep 3
+          adb exec-out screencap -p > $RUNNER_TEMP/out/page.png
+          adb shell dumpsys meminfo $APP | tee $RUNNER_TEMP/out/memory.txt | grep "TOTAL PSS" | tee $RUNNER_TEMP/memory.txt
+          adb logcat -d > $RUNNER_TEMP/out/log.txt
+          {
+            echo "### Release app on the emulator (a phone differs)"; echo "| Part | Value |"; echo "|---|---|"
+            cat $RUNNER_TEMP/sizes.txt
+            echo "| Cold starts (ms) | $(awk '{print $2}' $RUNNER_TEMP/start.txt | xargs) |"
+            echo "| Memory | $(xargs < $RUNNER_TEMP/memory.txt) |"
+          } | tee -a $GITHUB_STEP_SUMMARY
+          adb shell pidof $APP
+          ! grep -E "FATAL EXCEPTION|E/flutter|E flutter" $RUNNER_TEMP/out/log.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phone
+          path: ${{ runner.temp }}/out
+          retention-days: 7
+          if-no-files-found: ignore

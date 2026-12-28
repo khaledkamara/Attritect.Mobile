@@ -20,6 +20,8 @@ dev_dependencies:
     path: ../generator
   flutter_test:
     sdk: flutter
+  integration_test:
+    sdk: flutter
   sqflite_common_ffi: ^2.3.0
 
 flutter:
