@@ -3,6 +3,8 @@ interface FakePhone {
   notices: { id: number; schedule: { at: Date } }[];
   permission: string;
   willAllow: boolean;
+  canListen: boolean;
+  hears: (now: number, from: number) => string;
   failures: Record<string, string>;
   called(name: string): Record<string, unknown>[];
   fire(plugin: string, event: string, data: unknown): void;

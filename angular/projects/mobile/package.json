@@ -1,6 +1,6 @@
 {
   "name": "@attritect/pro-mobile-angular",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "license": "SEE LICENSE IN LICENSE.txt",
   "peerDependencies": {
     "@angular/common": "^22.3.0",
@@ -19,7 +19,8 @@
   "exports": {
     ".": "./src/public-api.ts",
     "./shelf": "./src/lib/shelf.ts",
-    "./pages": "./src/lib/pages/index.ts"
+    "./pages": "./src/lib/pages/index.ts",
+    "./voice": "./src/lib/voice/index.ts"
   },
   "peerDependenciesMeta": {
     "@attritect/pro-ui-angular": {

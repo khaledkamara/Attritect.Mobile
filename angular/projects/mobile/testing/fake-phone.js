@@ -9,6 +9,7 @@
     SecureStorage: ['internalGetItem', 'internalSetItem', 'internalRemoveItem'],
     Share: ['share'],
     SystemBars: ['setStyle'],
+    Voice: ['isAvailable', 'start', 'hear', 'stop'],
   };
   const listeners = {};
   const kept = (key) => 'fake-phone.' + key;
@@ -22,7 +23,22 @@
     'SecureStorage.internalSetItem': (o) => localStorage.setItem(kept(o.prefixedKey), o.data),
     'SecureStorage.internalRemoveItem': (o) => (localStorage.removeItem(kept(o.prefixedKey)), { success: true }),
   };
+  const rejected = (code) => { throw Object.assign(new Error(code), { code }); };
+  Object.assign(answers, {
+    'Voice.isAvailable': () => ({ value: phone.canListen }),
+    'Voice.start': () => { if (!phone.willAllow) rejected('DENIED'); phone.listeningSince = performance.now(); },
+    'Voice.hear': (o) => {
+      if (phone.listeningSince === null) rejected('STOPPED');
+      const now = Math.round((performance.now() - phone.listeningSince) * 16);
+      return { text: now - o.from < 9600 ? null : phone.hears(now, o.from), now, took: 1 };
+    },
+    'Voice.stop': () => { phone.listeningSince = null; },
+  });
   const phone = {
+    /** Whether the app brought a voice model, and what it hears: a function of now and from, in samples. */
+    canListen: false,
+    hears: () => '',
+    listeningSince: null,
     /** Every call that reached the phone, as [Plugin.method, options]. */
     calls: [],
     notices: [],

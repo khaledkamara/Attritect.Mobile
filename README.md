@@ -6,6 +6,7 @@ wrapped with [Capacitor](https://capacitorjs.com) for Android and iOS.
 | Folder | What |
 |---|---|
 | `angular/` | `@attritect/pro-mobile-angular` (Angular 22, Capacitor 9) |
+| `voice/` | `@attritect/pro-mobile-voice`: speech to words on the phone itself. Apart, because it brings native code |
 | `server/` | `Attritect.Pro.Mobile.AspNetCore`: the same API and the same cookie sign-in for a phone app |
 
 ## What is in it
@@ -21,9 +22,10 @@ wrapped with [Capacitor](https://capacitorjs.com) for Android and iOS.
 | `Shelf` (from `@attritect/pro-mobile-angular/shelf`) | JSON kept on the device by name, for working offline. It works on the web too, and brings no phone code with it |
 | `mobileCrudRoutes`, `MobilePageView` (from `@attritect/pro-mobile-angular/pages`) | Every `[CrudPage]` as phone screens, from the same schema as the web admin |
 | `[MobileCard]`, `[Offline]` (`Attritect.Pro.Mobile`), `AddMobilePages()` | What a row's card shows on a phone, and which lists open without a connection, said on the page class |
+| `LiveReading` (from `@attritect/pro-mobile-angular/voice`), `phoneVoice`, `canListen` | Follows someone who says a known text, word by word: see `voice/README.md` |
 | `testing/fake-phone.js` | Stands in for the native side, to test an app's phone build in an ordinary browser |
 
-Not here yet: speech recognition on the phone, and server push.
+Not here yet: speech recognition on an iPhone, and server push.
 
 ## Use it in an app
 

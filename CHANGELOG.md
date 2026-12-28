@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0 (`@attritect/pro-mobile-angular`), 0.1.0 (`@attritect/pro-mobile-voice`)
+
+- Speech to words on an Android phone, without a server, and `LiveReading` to follow a known text word by word.
+
 ## 0.5.0 (`@attritect/pro-mobile-angular`), 0.4.0 (.NET)
 
 - `[CallButton]` on a phone number's column puts a button on each row that calls it.

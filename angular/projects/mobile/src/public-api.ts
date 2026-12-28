@@ -8,3 +8,4 @@ export * from './lib/back-button';
 export * from './lib/hand-over';
 export * from './lib/daily-notice';
 export * from './lib/app-state';
+export * from './lib/phone-voice';
