@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/crud_source.dart';
 import '../data/validation.dart';
 import '../schema/page_schema.dart';
+import 'crud_confirm.dart';
 import 'crud_message.dart';
 import 'crud_scope.dart';
 import 'fields/crud_input.dart';
@@ -97,17 +98,7 @@ class _CrudFormState extends State<CrudForm> {
 
   Future<void> _confirmClose() async {
     final t = _source.text;
-    final leave = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        content: Text(t('Unsaved changes')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, true), child: Text(t('Discard'))),
-          FilledButton(onPressed: () => Navigator.pop(context, false), child: Text(t('Keep editing'))),
-        ],
-      ),
-    );
-    if (leave == true && mounted) Navigator.pop(context, false);
+    if (await confirm(context, t('Unsaved changes'), yes: t('Discard'), no: t('Keep editing')) && mounted) Navigator.pop(context, false);
   }
 
   @override

@@ -6,12 +6,15 @@ import 'crud_scope.dart';
 
 /// One row: the first column as its title, the others as `label: value` below it.
 class CrudRowTile extends StatelessWidget {
-  const CrudRowTile({super.key, required this.schema, required this.row, required this.onChild, this.onEdit, this.onDelete});
+  const CrudRowTile({super.key, required this.schema, required this.row, required this.onChild, this.onEdit, this.onDelete, this.more = const {}});
 
   final PageSchema schema;
   final CrudRow row;
   final VoidCallback? onEdit, onDelete;
   final ValueChanged<ChildSchema> onChild;
+
+  /// More menu items: a text's key and what it does.
+  final Map<String, VoidCallback> more;
 
   @override
   Widget build(BuildContext context) {
@@ -27,6 +30,7 @@ class CrudRowTile extends StatelessWidget {
     final menu = <PopupMenuEntry<VoidCallback>>[
       for (final child in schema.children) PopupMenuItem(value: () => onChild(child), child: Text(child.title)),
       if (onEdit != null) PopupMenuItem(value: onEdit, child: Text(t('Edit'))),
+      for (final item in more.entries) PopupMenuItem(value: item.value, child: Text(t(item.key))),
       if (onDelete != null) PopupMenuItem(value: onDelete, child: Text(t('Delete'))),
     ];
     return ListTile(

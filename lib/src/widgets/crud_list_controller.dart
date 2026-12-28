@@ -5,7 +5,18 @@ import '../schema/page_schema.dart';
 
 /// The state of one list, without any widget, so it can be tested on its own.
 class CrudListController extends ChangeNotifier {
-  CrudListController(this.source, this.page, {this.fixed = const {}, this.pageSize = 25});
+  CrudListController(
+    this.source,
+    this.page, {
+    this.fixed = const {},
+    this.pageSize = 25,
+    Future<CrudResult<CrudRows>> Function(String page, CrudQuery query)? fetch,
+    Future<CrudResult<void>> Function(String page, String id)? remove,
+  })  : _source = fetch ?? source.list,
+        _remove = remove ?? source.delete;
+
+  final Future<CrudResult<CrudRows>> Function(String page, CrudQuery query) _source;
+  final Future<CrudResult<void>> Function(String page, String id) _remove;
 
   final CrudSource source;
   final String page;
@@ -57,8 +68,11 @@ class CrudListController extends ChangeNotifier {
     return refresh();
   }
 
-  Future<CrudResult<void>> delete(String id) async {
-    final result = await source.delete(page, id);
+  Future<CrudResult<void>> delete(String id) => take(id, _remove);
+
+  /// Runs something after which the row isn't in this list anymore.
+  Future<CrudResult<void>> take(String id, Future<CrudResult<void>> Function(String page, String id) action) async {
+    final result = await action(page, id);
     if (result.ok && !_disposed) {
       _set(() {
         rows = [for (final row in rows) if (idOf(row) != id) row];
@@ -110,8 +124,11 @@ class CrudListController extends ChangeNotifier {
     });
   }
 
+  /// What the list shows now, from the first row.
+  CrudQuery get query => CrudQuery(size: pageSize, sort: sort, filters: {...filters, ...fixed});
+
   Future<CrudResult<CrudRows>> _fetch(int number) =>
-      source.list(page, CrudQuery(page: number, size: pageSize, sort: sort, filters: {...filters, ...fixed}));
+      _source(page, CrudQuery(page: number, size: pageSize, sort: sort, filters: {...filters, ...fixed}));
 
   void _set(VoidCallback change) {
     change();

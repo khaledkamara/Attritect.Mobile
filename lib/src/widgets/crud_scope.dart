@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../data/crud_files.dart';
 import '../data/crud_source.dart';
 import '../format/crud_format.dart';
 import '../schema/page_schema.dart';
@@ -20,6 +21,7 @@ class CrudScope extends InheritedWidget {
     this.fields = const {},
     this.rows = const {},
     this.toZone,
+    this.files,
     required super.child,
   });
 
@@ -34,6 +36,9 @@ class CrudScope extends InheritedWidget {
 
   /// The zone to show UTC times in. Default: the phone's.
   final ToZone? toZone;
+
+  /// Chooses and saves files, for import and export.
+  final CrudFiles? files;
 
   static CrudScope of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<CrudScope>()!;
 

@@ -26,7 +26,7 @@ class FakeStore implements TokenStore {
 void main() {
   test('sends the language, token and extra headers; reads Arabic', () async {
     late http.Request sent;
-    final auth = CrudAuth(loginUrl: 'x', store: FakeStore()..token = 'abc');
+    final auth = CrudAuth(loginUrl: 'x', store: FakeStore()..token = '{"access":"abc"}');
     await auth.restore();
     final api = ApiSource('https://a.test/', auth: auth, headers: () => {'X-Tenant': '7'}, client: MockClient((r) async {
       sent = r;
@@ -49,7 +49,7 @@ void main() {
   });
 
   test('a 401 signs out and forgets the token', () async {
-    final store = FakeStore()..token = 'old';
+    final store = FakeStore()..token = '{"access":"old"}';
     final auth = CrudAuth(loginUrl: 'x', store: store);
     await auth.restore();
     await ApiSource('https://a.test', auth: auth, client: MockClient((_) async => json('{}', 401))).menu();

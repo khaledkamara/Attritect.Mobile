@@ -4,6 +4,8 @@ library;
 export 'attributes.dart' hide Key; // Flutter has its own Key
 export 'src/data/api_source.dart';
 export 'src/data/crud_auth.dart';
+export 'src/data/crud_cache.dart';
+export 'src/data/crud_files.dart';
 export 'src/data/crud_source.dart';
 export 'src/data/local_source.dart';
 export 'src/data/memory_source.dart';

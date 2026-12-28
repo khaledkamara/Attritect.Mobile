@@ -20,11 +20,21 @@ class LookupItem {
 }
 
 class PermissionsSchema {
-  const PermissionsSchema({this.create = true, this.update = true, this.delete = true});
+  const PermissionsSchema({this.create = true, this.update = true, this.delete = true, this.restore = false, this.purge = false});
   const PermissionsSchema.readOnly() : this(create: false, update: false, delete: false);
-  PermissionsSchema.fromJson(Json json) : this(create: json['create'] == true, update: json['update'] == true, delete: json['delete'] == true);
+  PermissionsSchema.fromJson(Json json)
+      : this(
+          create: json['create'] == true,
+          update: json['update'] == true,
+          delete: json['delete'] == true,
+          restore: json['restore'] == true,
+          purge: json['purge'] == true,
+        );
 
   final bool create, update, delete;
+
+  /// Bringing soft-deleted rows back, and removing them for good (pages of a server).
+  final bool restore, purge;
 }
 
 class ColumnSchema {

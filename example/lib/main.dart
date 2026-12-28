@@ -1,5 +1,7 @@
 import 'package:attritect_mobile/attritect_mobile.dart';
+import 'package:attritect_mobile_device/attritect_mobile_device.dart';
 import 'package:attritect_mobile_sqlite/attritect_mobile_sqlite.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 
 import 'crud_pages.g.dart';
@@ -7,17 +9,25 @@ import 'models/customer.dart';
 import 'models/order.dart';
 import 'models/product.dart';
 
-// flutter run --dart-define=API=http://10.0.2.2:5199 uses a server instead of sample data.
+// flutter run --dart-define=API=http://10.0.2.2:5199 uses a server (Attritect.Pro.Ui/demo-api) instead of sample data.
 const api = String.fromEnvironment('API');
 // flutter run --dart-define=STORE=sqlite keeps rows on the phone (not in a browser).
 const store = String.fromEnvironment('STORE');
-const login = String.fromEnvironment('LOGIN');
 
 void main() => runApp(CrudApp(
       title: 'Shop',
       languages: const ['en', 'ar-SA'],
+      files: const DeviceFiles(),
       source: api.isNotEmpty
-          ? ApiSource(api, texts: arabic, auth: CrudAuth(loginUrl: login))
+          ? ApiSource(
+              api,
+              texts: arabic,
+              auth: CrudAuth.server(api, store: const SecureTokenStore()),
+              cache: kIsWeb ? null : DeviceCache(),
+              headers: () => const {'X-Tenant': '1'},
+              history: true,
+              importExport: true,
+            )
           : store == 'sqlite'
               ? SqliteSource(pages: crudPages, texts: arabic)
               : sampleData(),

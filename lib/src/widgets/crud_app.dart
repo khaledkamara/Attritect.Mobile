@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import '../data/api_source.dart';
+import '../data/crud_files.dart';
 import '../data/crud_source.dart';
 import '../format/crud_format.dart';
 import 'crud_menu.dart';
@@ -24,6 +25,7 @@ class CrudApp extends StatefulWidget {
     this.fields = const {},
     this.rows = const {},
     this.toZone,
+    this.files,
   });
 
   final CrudSource source;
@@ -38,6 +40,9 @@ class CrudApp extends StatefulWidget {
   final Map<String, FieldBuilder> fields;
   final Map<String, RowBuilder> rows;
   final ToZone? toZone;
+
+  /// Chooses and saves files, for import and export: `DeviceFiles()`.
+  final CrudFiles? files;
 
   @override
   State<CrudApp> createState() => _CrudAppState();
@@ -75,6 +80,7 @@ class _CrudAppState extends State<CrudApp> {
       fields: widget.fields,
       rows: widget.rows,
       toZone: widget.toZone,
+      files: widget.files,
       child: MaterialApp(
         // A new language starts from the menu again: every open page would be in the old one.
         key: ValueKey(_culture),

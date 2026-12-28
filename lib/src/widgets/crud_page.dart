@@ -1,9 +1,15 @@
 import 'package:flutter/material.dart';
 
+import '../data/api_source.dart';
 import '../schema/page_schema.dart';
+import 'crud_confirm.dart';
+import 'crud_deleted.dart';
 import 'crud_form.dart';
+import 'crud_history.dart';
+import 'crud_import.dart';
 import 'crud_list_controller.dart';
 import 'crud_message.dart';
+import 'crud_permissions.dart';
 import 'crud_row_tile.dart';
 import 'crud_scope.dart';
 import 'crud_search_sheet.dart';
@@ -54,20 +60,42 @@ class _CrudPageViewState extends State<CrudPageView> {
 
   Future<bool> _confirmDelete(String id) async {
     final t = _list!.source.text;
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        content: Text(t('Delete row?')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(t('Cancel'))),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(t('Delete'))),
-        ],
-      ),
-    );
-    if (yes != true) return false;
+    if (!await confirm(context, t('Delete row?'), yes: t('Delete'), no: t('Cancel'))) return false;
     final result = await _list!.delete(id);
-    if (!result.ok && mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result.problem)));
+    if (!result.ok && mounted) showProblem(context, result.problem);
     return result.ok;
+  }
+
+  /// Opens a screen that answers true when rows changed.
+  Future<void> _open(Widget screen) async {
+    final changed = await Navigator.of(context).push(MaterialPageRoute<bool>(builder: (_) => screen));
+    if (changed == true && mounted) await _list!.refresh();
+  }
+
+  Future<void> _export(ApiSource api, String format) async {
+    final files = CrudScope.of(context).files!;
+    final result = await api.exportFile(widget.page, format, _list!.query);
+    if (result.ok) {
+      await files.save(result.value!);
+    } else if (mounted) {
+      showProblem(context, result.problem);
+    }
+  }
+
+  /// What a server offers next to the rows: deleted rows, history and files.
+  List<PopupMenuEntry<VoidCallback>> _more(ApiSource api, PageSchema schema) {
+    final t = api.text, allowed = schema.permissions;
+    PopupMenuItem<VoidCallback> item(String text, VoidCallback run) => PopupMenuItem(value: run, child: Text(text));
+    return [
+      if (allowed.restore || allowed.purge)
+        item(t('Deleted items'), () => _open(CrudDeleted(schema: schema, fixed: widget.fixed)))
+      else if (api.history && allowed.create)
+        item(t('Deleted items'), () => _open(CrudHistory(schema: schema))),
+      if (api.importExport && CrudScope.of(context).files != null) ...[
+        for (final (format, name) in const [('xlsx', 'Excel'), ('csv', 'CSV')]) item('${t('Export')}: ${t(name)}', () => _export(api, format)),
+        if (allowed.create) item(t('Import'), () => _open(CrudImport(schema: schema, fixed: widget.fixed))),
+      ],
+    ];
   }
 
   Future<void> _search() async {
@@ -83,6 +111,8 @@ class _CrudPageViewState extends State<CrudPageView> {
     final schema = list.schema;
     final t = list.source.text;
     final sortable = schema?.columns.where((c) => c.sortable).toList() ?? const [];
+    final source = list.source;
+    final more = source is ApiSource && schema != null ? _more(source, schema) : const <PopupMenuEntry<VoidCallback>>[];
     return Scaffold(
       appBar: AppBar(
         title: Text(schema?.title ?? widget.title ?? ''),
@@ -113,6 +143,7 @@ class _CrudPageViewState extends State<CrudPageView> {
                   ),
               ],
             ),
+          if (more.isNotEmpty) PopupMenuButton<VoidCallback>(tooltip: t('More'), onSelected: (run) => run(), itemBuilder: (_) => more),
         ],
       ),
       floatingActionButton: schema != null && schema.permissions.create
@@ -167,11 +198,17 @@ class _CrudPageViewState extends State<CrudPageView> {
     final id = list.idOf(row);
     bool can(String action, bool allowed) => allowed && schema.rowActions.any((a) => a.id == action && a.enabledFor(row));
     final canDelete = can('delete', schema.permissions.delete);
+    final source = list.source;
     final tile = CrudRowTile(
       schema: schema,
       row: row,
       onEdit: can('edit', schema.permissions.update) ? () => _edit(id) : null,
       onDelete: canDelete ? () => _confirmDelete(id) : null,
+      more: {
+        if (source is ApiSource && source.history) 'History': () => _open(CrudHistory(schema: schema, id: id)),
+        if (source is ApiSource && schema.page == 'crud-roles')
+          'Permissions': () => _open(CrudPermissions(role: id, title: '${row['name'] ?? id}')),
+      },
       onChild: (child) => Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => CrudPageView(child.page, title: child.title, fixed: {child.field: id}),
       )),

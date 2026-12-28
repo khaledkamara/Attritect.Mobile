@@ -2,4 +2,4 @@ include: package:flutter_lints/flutter.yaml
 formatter:
   page_width: 140
 analyzer:
-  exclude: [example/**, sqlite/**, generator/**, tool/**]
+  exclude: [example/**, sqlite/**, device/**, generator/**, tool/**]

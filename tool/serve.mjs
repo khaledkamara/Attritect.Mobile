@@ -1,5 +1,5 @@
 // Try the example against a real engine in a browser: node tool/serve.mjs [port] [engine address]
-// Serves example/build/web, passes /api to the engine, and answers /login with a toy token (password: demo).
+// Serves example/build/web and passes /api to the engine (Attritect.Pro.Ui/demo-api: sign in with demo / demo).
 import { createServer, request } from 'node:http';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
@@ -11,14 +11,7 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applic
 
 createServer((req, res) => {
   const path = new URL(req.url, 'http://x').pathname;
-  if (path === '/login') {
-    let body = '';
-    req.on('data', d => body += d).on('end', () => {
-      const ok = JSON.parse(body || '{}').password === 'demo';
-      res.writeHead(ok ? 200 : 401, { 'Content-Type': 'application/json' }).end(ok ? '{"token":"demo-token"}' : '{}');
-    });
-  } else if (path.startsWith('/api/')) {
-    if (req.headers.authorization !== 'Bearer demo-token') return void res.writeHead(401).end();
+  if (path.startsWith('/api/')) {
     const to = request(engine + req.url, { method: req.method, headers: { ...req.headers, host: new URL(engine).host } }, r => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
     to.on('error', () => res.writeHead(502).end());
     req.pipe(to);

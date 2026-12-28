@@ -8,6 +8,8 @@ environment:
 dependencies:
   attritect_mobile:
     path: ..
+  attritect_mobile_device:
+    path: ../device
   attritect_mobile_sqlite:
     path: ../sqlite
   flutter:

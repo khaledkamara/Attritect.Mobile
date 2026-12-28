@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- No backup: the saved sign-in can't be read on another phone. -->
     <application
+        android:allowBackup="false"
         android:label="attritect_mobile_example"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

@@ -32,12 +32,36 @@ dart run attritect_generator
 |---|---|
 | `MemorySource(pages: crudPages)` | Demos and tests. Rows are lost when the app closes. |
 | `SqliteSource(pages: crudPages)` | Rows stay on the phone, without a server. Package `attritect_mobile_sqlite` (folder `sqlite`). Not for browsers. |
-| `ApiSource('https://...', auth: CrudAuth(loginUrl: '...'))` | An Attritect API. Pages declared in C# appear without any Dart. |
+| `ApiSource('https://...')` | An Attritect API. Pages declared in C# appear without any Dart. |
 | Your class extending `CrudSource` (or `LocalSource`, which checks the rules for you) | Anything else. |
 
 `MemorySource` and `SqliteSource` check the same rules and pass the same tests, so one can replace the other.
 
 `SqliteSource` makes its tables from the classes. A new property adds its column when the app starts, and old rows get the value the class starts with (dates stay empty). Renaming a property makes a new, empty column; the old values stay in the file. Letter case is ignored in searches for English letters only. Rows are not encrypted.
+
+## With a server
+
+```dart
+const api = 'https://api.example.com';
+
+void main() => runApp(CrudApp(
+      files: DeviceFiles(),
+      source: ApiSource(
+        api,
+        auth: CrudAuth.server(api, store: SecureTokenStore()),
+        cache: DeviceCache(),
+        history: true,
+        importExport: true,
+      ),
+    ));
+```
+
+- **People sign in once.** On the server, add the C# package `Attritect.SignIn` (`AddCrudSignIn`, `MapCrudSignIn`). The app then gets a new access token by itself. No connection never signs anyone out; a new password, a disabled user or a stolen token does. For another endpoint: `CrudAuth(loginUrl, refreshUrl, tokenPath)`.
+- `cache` keeps the menu and page descriptions, so pages open at once. Changes on the server show at the next opening. Rows are never kept, and signing out empties it.
+- `history` needs the Audit packages on the server, `importExport` the ImportExport packages. Deleted rows appear by themselves on soft-delete pages, and "Permissions" on the Roles page.
+- `DeviceFiles`, `SecureTokenStore` and `DeviceCache` are in `attritect_mobile_device` (folder `device`). Android: set `android:allowBackup="false"` in the manifest.
+
+Try it: start `Attritect.Pro.Ui/demo-api`, then `flutter run --dart-define=API=http://10.0.2.2:5199` (demo / demo). `test/live_test.dart` checks everything against it.
 
 ## Attributes
 
@@ -54,12 +78,11 @@ Property types: `String`, `int`, `double`, `num`, `bool`, `DateTime` and enums. 
 - One page's rows: `CrudApp(rows: {'products': (context, schema, row) => ...})`
 - Languages: `CrudApp(languages: ['en', 'ar-SA'])` and `texts: {'ar': {'Products': 'المنتجات'}}` on the source
 - Rows as objects in your own code: `await source.items(productsPage)`
-- Staying signed in: give `CrudAuth` a `TokenStore` over your secure storage package
 
 ## Folders
 
-`lib/src/data` sources and rules, `format` numbers, dates and Hijri, `schema` the page description, `widgets` the screens, `generator` the command, `sqlite` storage on the phone, `example` a full app, `tool` scripts for generated tables and texts.
+`lib/src/data` sources and rules, `format` numbers, dates and Hijri, `schema` the page description, `widgets` the screens, `generator` the command, `sqlite` rows on the phone, `device` secure storage and files, `example` a full app, `tool` scripts for generated tables and texts.
 
 ## Not here yet
 
-Deleted rows, history, import and export, saving page descriptions on the phone, offline editing.
+Offline editing of a server's rows. Deleted rows, history and files with `MemorySource` and `SqliteSource`. Buttons for your own `[RowAction]`s.

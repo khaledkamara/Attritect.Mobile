@@ -29,7 +29,9 @@ const _mobileTexts = {
     'Menu': 'Menu',
     'Language': 'Language',
     'Delete row?': 'Delete this row?',
+    'Restore row?': 'Restore this row?',
     'More': 'More',
+    'Sign-in code': 'Code from your authenticator app',
   },
   'ar': {
     'Offline': 'تعذر الاتصال بالخادم. تحقق من الاتصال.',
@@ -39,6 +41,8 @@ const _mobileTexts = {
     'Menu': 'القائمة',
     'Language': 'اللغة',
     'Delete row?': 'حذف هذا الصف؟',
+    'Restore row?': 'استعادة هذا الصف؟',
     'More': 'المزيد',
+    'Sign-in code': 'الرمز من تطبيق المصادقة',
   },
 };

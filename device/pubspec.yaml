@@ -1,0 +1,22 @@
+name: attritect_mobile_device
+description: Secure storage, files and saved page descriptions for attritect_mobile apps.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.12.0
+  flutter: ">=3.44.0"
+
+dependencies:
+  attritect_mobile:
+    path: ..
+  file_picker: ^13.0.0
+  flutter:
+    sdk: flutter
+  flutter_secure_storage: ^11.0.0
+  path_provider: ^2.1.5
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
