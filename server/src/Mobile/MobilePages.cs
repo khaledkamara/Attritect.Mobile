@@ -17,25 +17,33 @@ public sealed record CardSchema(string? Title, string? Badge, IReadOnlyList<Card
 /// <param name="ShowLabel">Whether its label stands before it.</param>
 public sealed record CardLineSchema(string Name, bool ShowLabel);
 
+/// <summary>That a phone keeps the list, as the schema carries it.</summary>
+/// <param name="MaxRows">The most rows to keep.</param>
+public sealed record OfflineSchema(int MaxRows);
+
 /// <summary>
-/// Reads <see cref="MobileCardAttribute"/> from every page, and adds <c>card</c> to a page's schema when it is written as
-/// JSON. A mistake in a class stops the application from starting, and says which class.
+/// Reads <see cref="MobileCardAttribute"/> and <see cref="OfflineAttribute"/> from every page, and adds <c>card</c> and
+/// <c>offline</c> to a page's schema when it is written as JSON. A mistake in a class stops the application from starting, and says which class.
 /// </summary>
-public class MobileCards
+public class MobilePages
 {
     private readonly Dictionary<string, CardSchema> _cards = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, OfflineSchema> _offline = new(StringComparer.Ordinal);
 
-    /// <summary>Reads the cards of all pages.</summary>
-    /// <exception cref="InvalidOperationException">A marked property is no column, or two are the title or the badge.</exception>
-    public MobileCards(PageRegistry registry)
+    /// <summary>Reads the attributes of all pages.</summary>
+    /// <exception cref="InvalidOperationException">A marked property is no column, two are the title or the badge, or a page can't be kept.</exception>
+    public MobilePages(PageRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(registry);
         foreach (var page in registry.Pages)
-            if (Read(page) is { } card) _cards.Add(page.Id, card);
+        {
+            if (ReadCard(page) is { } card) _cards.Add(page.Id, card);
+            if (ReadOffline(page) is { } offline) _offline.Add(page.Id, offline);
+        }
     }
 
     /// <summary>The card of a page for the caller that the schema was made for, or null when the class says nothing.</summary>
-    public virtual CardSchema? For(PageSchema schema)
+    public virtual CardSchema? CardFor(PageSchema schema)
     {
         ArgumentNullException.ThrowIfNull(schema);
         if (!_cards.TryGetValue(schema.Page, out var card)) return null;
@@ -46,21 +54,44 @@ public class MobileCards
         string? Shown(string? name) => name is not null && shown.Contains(name) ? name : null;
     }
 
-    /// <summary>Makes these options write the cards. Call it once, before the options are used.</summary>
+    /// <summary>Whether a phone keeps the page's list, or null when the class says nothing.</summary>
+    public virtual OfflineSchema? OfflineFor(PageSchema schema)
+    {
+        ArgumentNullException.ThrowIfNull(schema);
+        return _offline.GetValueOrDefault(schema.Page);
+    }
+
+    /// <summary>Makes these options write what the attributes say. Call it once, before the options are used.</summary>
     public virtual void AddTo(JsonSerializerOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
         options.TypeInfoResolver = (options.TypeInfoResolver ?? new DefaultJsonTypeInfoResolver()).WithAddedModifier(type =>
         {
             if (type.Type != typeof(PageSchema)) return;
-            var card = type.CreateJsonPropertyInfo(typeof(CardSchema), "card");
-            card.Get = schema => For((PageSchema)schema);
-            card.ShouldSerialize = (_, value) => value is not null;
-            type.Properties.Add(card);
+            Add(type, "card", CardFor);
+            Add(type, "offline", OfflineFor);
         });
+
+        static void Add<T>(JsonTypeInfo type, string name, Func<PageSchema, T?> read) where T : class
+        {
+            var property = type.CreateJsonPropertyInfo(typeof(T), name);
+            property.Get = schema => read((PageSchema)schema);
+            property.ShouldSerialize = (_, value) => value is not null;
+            type.Properties.Add(property);
+        }
     }
 
-    private static CardSchema? Read(PageMetadata page)
+    private static OfflineSchema? ReadOffline(PageMetadata page)
+    {
+        if (page.ModelType.GetCustomAttribute<OfflineAttribute>() is not { } offline) return null;
+        if (offline.MaxRows is < 1 or > 1000)
+            throw new InvalidOperationException($"{page.ModelType.Name} has [Offline(MaxRows = {offline.MaxRows})]. Give a number from 1 to 1000.");
+        if (page.ParentProperty is { Parent.RequiredForList: true } parent)
+            throw new InvalidOperationException($"{page.ModelType.Name} has [Offline], but its list needs a {parent.Name}, so there is no one list to keep. Remove [Offline], or set RequiredForList = false on [Parent].");
+        return new OfflineSchema(offline.MaxRows);
+    }
+
+    private static CardSchema? ReadCard(PageMetadata page)
     {
         var marked = page.Properties.Select(p => (Property: p, Card: p.Property.GetCustomAttribute<MobileCardAttribute>()!)).Where(x => x.Card is not null).ToList();
         if (marked.Count == 0) return null;

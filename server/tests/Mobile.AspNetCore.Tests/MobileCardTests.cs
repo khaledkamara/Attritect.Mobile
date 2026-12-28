@@ -15,12 +15,13 @@ public class Visit
     public int Id { get; set; }
     public string Place { get; set; } = "";
     public string Guest { get; set; } = "";
+    public int GuestId { get; set; }
     public string Phone { get; set; } = "";
     public bool Paid { get; set; }
     public decimal Cost { get; set; }
 }
 
-[CrudPage("visits", Entity = typeof(Visit))]
+[CrudPage("visits", Entity = typeof(Visit)), Offline(MaxRows = 200)]
 public class VisitModel
 {
     public int Id { get; set; }
@@ -89,17 +90,27 @@ public sealed class MobileCardTests
     }
 
     [Fact]
-    public async Task A_class_without_cards_has_the_schema_it_always_had() =>
-        Assert.False((await SchemaAsync("plain", "crud:*")).TryGetProperty("card", out _));
+    public async Task A_class_without_the_attributes_has_the_schema_it_always_had()
+    {
+        var schema = await SchemaAsync("plain", "crud:*");
+        Assert.False(schema.TryGetProperty("card", out _));
+        Assert.False(schema.TryGetProperty("offline", out _));
+    }
+
+    [Fact]
+    public async Task The_schema_says_that_the_list_is_kept() =>
+        Assert.Equal(200, (await SchemaAsync("visits", "crud:*")).GetProperty("offline").GetProperty("maxRows").GetInt32());
 
     [Fact]
     public void A_mistake_in_a_class_stops_the_start_and_says_where()
     {
         Assert.Contains("NoColumn.Place has [MobileCard] but no [Grid]", Mistake(typeof(NoColumn)), StringComparison.Ordinal);
         Assert.Contains("TwoTitles has more than one [MobileCard(CardPart.Title)]: Guest, Place", Mistake(typeof(TwoTitles)), StringComparison.Ordinal);
+        Assert.Contains("TooMany has [Offline(MaxRows = 5000)]", Mistake(typeof(TooMany)), StringComparison.Ordinal);
+        Assert.Contains("NoList has [Offline], but its list needs a GuestId", Mistake(typeof(NoList)), StringComparison.Ordinal);
 
         static string Mistake(Type page) =>
-            Assert.Throws<InvalidOperationException>(() => new MobileCards(new PageRegistry([new PageMetadataProvider().Build(page)]))).Message;
+            Assert.Throws<InvalidOperationException>(() => new MobilePages(new PageRegistry([new PageMetadataProvider().Build(typeof(VisitModel)), new PageMetadataProvider().Build(page)]))).Message;
     }
 
     // Private, so the engine doesn't take them for pages of the test app.
@@ -111,6 +122,24 @@ public sealed class MobileCardTests
         [Grid] public string Guest { get; set; } = "";
 
         [MobileCard] public string Place { get; set; } = "";
+    }
+
+    [CrudPage("too-many", Entity = typeof(Visit)), Offline(MaxRows = 5000)]
+    private sealed class TooMany
+    {
+        public int Id { get; set; }
+
+        [Grid] public string Guest { get; set; } = "";
+    }
+
+    [CrudPage("no-list", Entity = typeof(Visit)), Offline]
+    private sealed class NoList
+    {
+        public int Id { get; set; }
+
+        [Parent(typeof(VisitModel)), Field] public int GuestId { get; set; }
+
+        [Grid] public string Guest { get; set; } = "";
     }
 
     [CrudPage("two-titles", Entity = typeof(Visit))]

@@ -20,7 +20,7 @@ wrapped with [Capacitor](https://capacitorjs.com) for Android and iOS.
 | `onAppSwitch` | When the person leaves the app or comes back |
 | `Shelf` (from `@attritect/pro-mobile-angular/shelf`) | JSON kept on the device by name, for working offline. It works on the web too, and brings no phone code with it |
 | `mobileCrudRoutes`, `MobilePageView` (from `@attritect/pro-mobile-angular/pages`) | Every `[CrudPage]` as phone screens, from the same schema as the web admin |
-| `[MobileCard]` (`Attritect.Pro.Mobile`), `AddMobilePages()` | What a row's card shows on a phone, said on the page class |
+| `[MobileCard]`, `[Offline]` (`Attritect.Pro.Mobile`), `AddMobilePages()` | What a row's card shows on a phone, and which lists open without a connection, said on the page class |
 | `testing/fake-phone.js` | Stands in for the native side, to test an app's phone build in an ordinary browser |
 
 Not here yet: speech recognition on the phone, and server push.
@@ -55,6 +55,7 @@ The page class is written once. The engine serves its schema, Attritect.Pro.Ui d
 |---|---|
 | `[Grid]` | A card per row: the first text is its name, the first choice or yes/no its state, then up to three lines. Pressing it shows every column |
 | `[MobileCard]` | Chooses the card instead: see below |
+| `[Offline]` | The list opens without a connection, to read: see below |
 | `[Search]` | The first text search is always on the screen; the others, and the sorting, are in a sheet |
 | `[Field]`, validation | A form on the whole screen, with the server's message beside each field. Closing asks first when something was typed |
 | `[Lookup]` | The phone's own list up to 12 rows, else a sheet with a search that forgives Arabic letter forms |
@@ -90,6 +91,30 @@ services.AddCrudEngine(...).UseEntityFrameworkCore<AppDbContext>().AddHttpApi().
 A page with no `[MobileCard]` keeps the card worked out from its columns. A page with any shows only the marked ones. Marking a property that is no
 `[Grid]` column, or two titles or two badges, stops the application from starting and names the class. The web table never changes, and a
 `[Restricted]` column is left out for whoever may not see it.
+
+### Without a connection: `[Offline]`
+
+```csharp
+[CrudPage("students", ...), Offline(MaxRows = 500)]      // 1 to 1000; 500 when not said
+```
+
+The app says who is signed in, and removes the lists when they sign out. Without the first, nothing is kept:
+
+```ts
+{ path: 'admin', loadChildren: () => import('@attritect/pro-mobile-angular/pages').then(m =>
+    [{ path: '', providers: [m.provideOfflineLists(() => { const session = inject(Session); return () => session.me()?.id; })], children: m.mobileCrudRoutes }]) }
+
+import { forgetLists } from '@attritect/pro-mobile-angular/shelf';     // when signing out
+```
+
+- Opening the page online brings its rows to the device behind the screen, in the page's default order: again after ten minutes, and after each change.
+- When the server can't be reached, the page shows the kept rows with their time. Search, filters and sorting work on them. Nothing can be added,
+  changed, deleted or exported until the connection is back, and then the page loads itself.
+- Only the fields that the list shows, searches and links with are kept, never the form's other fields, and never a `[Restricted]` field that this person
+  may not see. A copy goes away on signing out, when the server refuses the page, and after 30 days.
+- The copy isn't encrypted by this package: whoever can open the phone and the app can read it. Mark a page with that in mind.
+- A page whose list needs its parent (`[Parent]`) can't be `[Offline]`: the application doesn't start, and says so. The web table of a wide screen
+  keeps nothing.
 
 Not on the phone: importing files, choosing columns, and deleting several rows at once.
 `angular/packages-local` holds the build of `@attritect/pro-ui-angular` that the tests use.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0 (`@attritect/pro-mobile-angular`), 0.3.0 (.NET)
+
+- `[Offline]` on a `[CrudPage]` class keeps its list on the phone, to read without a connection. `provideOfflineLists` says whose it is, `forgetLists` removes it.
+- `MobileCards` is now `MobilePages`, and its `For` is `CardFor`, as it reads both attributes.
+
 ## 0.3.0 (`@attritect/pro-mobile-angular`), 0.2.0 (.NET)
 
 - `[MobileCard]` on a `[CrudPage]` class chooses what a row's card shows on a phone. It is in the new package `Attritect.Pro.Mobile`; `AddMobilePages()` sends it with the schema.

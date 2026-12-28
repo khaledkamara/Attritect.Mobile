@@ -5,6 +5,7 @@
 export * from './card';
 export * from './form';
 export * from './lookup';
+export * from './offline';
 export * from './page-view';
 export * from './routes';
 export * from './sheet';

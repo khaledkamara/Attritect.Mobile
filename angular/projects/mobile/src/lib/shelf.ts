@@ -41,3 +41,9 @@ export class Shelf {
     }).catch((e) => { this.opened = null; throw e; });
   }
 }
+
+/** The shelf of the lists that `[Offline]` keeps. */
+export const LISTS = 'attritect.lists';
+
+/** Removes every kept list from the device: call it when someone signs out. */
+export const forgetLists = (): Promise<void> => new Shelf(LISTS).clear();
