@@ -18,7 +18,7 @@ wrapped with [Capacitor](https://capacitorjs.com) for Android and iOS.
 | `handOverFile`, `shareLink`, `copyText` | The phone's share sheet and clipboard: a web view has no downloads |
 | `DailyNotice` | One notice a day, made by the phone: no server and no push keys. It goes quiet after 14 days without opening the app |
 | `onAppSwitch` | When the person leaves the app or comes back |
-| `Shelf` | JSON kept on the device by name, for working offline. It works on the web too |
+| `Shelf` (from `@attritect/pro-mobile-angular/shelf`) | JSON kept on the device by name, for working offline. It works on the web too, and brings no phone code with it |
 | `testing/fake-phone.js` | Stands in for the native side, to test an app's phone build in an ordinary browser |
 
 Not here yet: speech recognition on the phone, and server push.

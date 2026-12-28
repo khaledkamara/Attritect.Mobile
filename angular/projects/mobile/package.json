@@ -16,6 +16,7 @@
   },
   "sideEffects": false,
   "exports": {
-    ".": "./src/public-api.ts"
+    ".": "./src/public-api.ts",
+    "./shelf": "./src/lib/shelf.ts"
   }
 }
