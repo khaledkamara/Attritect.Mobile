@@ -28,24 +28,32 @@ jobs:
           git clone -q --depth 1 --branch $FLUTTER https://github.com/flutter/flutter.git $RUNNER_TEMP/flutter
           echo "$RUNNER_TEMP/flutter/bin" >> $GITHUB_PATH
 
+      - name: Emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          TOOLS=$ANDROID_HOME/cmdline-tools/latest/bin
+          # avdmanager and the emulator otherwise look for the phone in different folders.
+          export ANDROID_AVD_HOME=$HOME/.android/avd && mkdir -p $ANDROID_AVD_HOME $RUNNER_TEMP/out
+          # No licence is accepted here: if one is missing on GitHub's machine, this stops.
+          $TOOLS/sdkmanager emulator platform-tools "$IMAGE" < /dev/null > $RUNNER_TEMP/out/sdk.txt || { tail -20 $RUNNER_TEMP/out/sdk.txt; exit 1; }
+          echo no | $TOOLS/avdmanager create avd -n phone -k "$IMAGE" -d pixel_6
+          echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
+          LOG=$RUNNER_TEMP/out/emulator.txt
+          nohup $ANDROID_HOME/emulator/emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -memory 3072 > $LOG 2>&1 &
+          for i in $(seq 150); do
+            [ "$($ANDROID_HOME/platform-tools/adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && echo "Started in $SECONDS s" && exit 0
+            kill -0 $! 2>/dev/null || { echo "The emulator stopped"; break; }
+            sleep 2
+          done
+          df -h / | tail -1; tail -40 $LOG; exit 1
+
       - name: Build the release app
         working-directory: example
         run: |
           flutter pub get
           flutter build apk --release --split-per-abi --dart-define=STORE=sqlite
           ls -l build/app/outputs/flutter-apk/*.apk | awk '{printf "| %s | %.1f MB |\n", $9, $5/1048576}' | sed 's#build/app/outputs/flutter-apk/##' > $RUNNER_TEMP/sizes.txt
-
-      - name: Emulator
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          TOOLS=$ANDROID_HOME/cmdline-tools/latest/bin
-          # No licence is accepted here: if one is missing on GitHub's machine, this stops.
-          $TOOLS/sdkmanager emulator platform-tools "$IMAGE" < /dev/null
-          echo no | $TOOLS/avdmanager create avd -n phone -k "$IMAGE" -d pixel_6
-          echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
-          nohup $ANDROID_HOME/emulator/emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > $RUNNER_TEMP/emulator.log 2>&1 &
-          timeout 300 $ANDROID_HOME/platform-tools/adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
 
       - name: Test on the phone
         working-directory: example
