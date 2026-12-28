@@ -1,0 +1,46 @@
+import '../format/crud_text.dart';
+import '../schema/page_schema.dart';
+
+final _email = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
+/// Checks one value against its field's rules. Returns the message to show, or null.
+String? validateField(FieldSchema field, Object? value, String culture) {
+  final text = value == null ? '' : '$value';
+  if (text.trim().isEmpty) return field.required ? _message('required', culture, field) : null;
+  if (field.maxLength case final max? when text.length > max) return _message('maxLength', culture, field, max);
+  if (field.minLength case final min? when text.length < min) return _message('minLength', culture, field, min);
+  if (field.type == 'integer' && value is! int || field.type == 'number' && value is! num) return _message('number', culture, field);
+  if (value is num) {
+    if (field.min case final min? when value < min) return _message('min', culture, field, min);
+    if (field.max case final max? when value > max) return _message('max', culture, field, max);
+  }
+  if (field.pattern == 'email' ? !_email.hasMatch(text) : field.pattern != null && !RegExp(field.pattern!).hasMatch(text)) {
+    return _message('pattern', culture, field);
+  }
+  return null;
+}
+
+/// Every broken rule of a row, by field name.
+Map<String, List<String>> validateRow(PageSchema schema, CrudRow values) => {
+      for (final field in schema.fields)
+        if (!field.readOnly)
+          if (validateField(field, values[field.name], schema.culture) case final message?) field.name: [message],
+    };
+
+String uniqueMessage(FieldSchema field, String culture) => _message('unique', culture, field);
+
+const _messages = {
+  'required': ('{0} is required.', '{0} مطلوب.'),
+  'maxLength': ('{0} can have at most {1} characters.', 'الحد الأقصى لـ {0} هو {1} حرفًا.'),
+  'minLength': ('{0} needs at least {1} characters.', 'الحد الأدنى لـ {0} هو {1} أحرف.'),
+  'number': ('{0} must be a number.', 'يجب أن يكون {0} رقمًا.'),
+  'min': ('{0} must be {1} or more.', 'يجب ألا يقل {0} عن {1}.'),
+  'max': ('{0} must be {1} or less.', 'يجب ألا يزيد {0} عن {1}.'),
+  'pattern': ("{0} isn't valid.", '{0} غير صالح.'),
+  'unique': ('{0} is already used.', '{0} مستخدم من قبل.'),
+};
+
+String _message(String rule, String culture, FieldSchema field, [num? limit]) {
+  final (english, arabic) = _messages[rule]!;
+  return (isArabic(culture) ? arabic : english).replaceAll('{0}', field.label).replaceAll('{1}', '${limit ?? ''}');
+}

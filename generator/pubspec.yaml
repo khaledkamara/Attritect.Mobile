@@ -1,0 +1,16 @@
+name: attritect_generator
+description: Reads @CrudPage classes and writes lib/crud_pages.g.dart.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.12.0
+
+dependencies:
+  analyzer: ">=13.0.0 <15.0.0"
+
+dev_dependencies:
+  test: ^1.25.0
+
+executables:
+  attritect_generator:

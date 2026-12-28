@@ -1,0 +1,195 @@
+import 'package:flutter/material.dart';
+
+import '../schema/page_schema.dart';
+import 'crud_form.dart';
+import 'crud_list_controller.dart';
+import 'crud_message.dart';
+import 'crud_row_tile.dart';
+import 'crud_scope.dart';
+import 'crud_search_sheet.dart';
+
+/// One page: its rows, with search, sort, add, edit, delete and child pages. Needs a `CrudScope` above it.
+class CrudPageView extends StatefulWidget {
+  const CrudPageView(this.page, {super.key, this.title, this.fixed = const {}});
+
+  /// The page id: the first argument of `@CrudPage`.
+  final String page;
+
+  /// Shown until the page's own title is loaded.
+  final String? title;
+
+  /// Filters that can't be changed, which new rows get too: the parent of a child page.
+  final Map<String, String> fixed;
+
+  @override
+  State<CrudPageView> createState() => _CrudPageViewState();
+}
+
+class _CrudPageViewState extends State<CrudPageView> {
+  CrudListController? _list;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final scope = CrudScope.of(context);
+    if (_list?.source == scope.source) return;
+    _list?.dispose();
+    _list = CrudListController(scope.source, widget.page, fixed: widget.fixed, pageSize: scope.pageSize)..open();
+  }
+
+  @override
+  void dispose() {
+    _list?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _edit(String? id) async {
+    final list = _list!;
+    final saved = await Navigator.of(context).push(MaterialPageRoute<bool>(
+      fullscreenDialog: true,
+      builder: (_) => CrudForm(schema: list.schema!, id: id, fixed: widget.fixed),
+    ));
+    if (saved == true) await (id == null ? list.refresh() : list.reloadRow(id));
+  }
+
+  Future<bool> _confirmDelete(String id) async {
+    final t = _list!.source.text;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        content: Text(t('Delete row?')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(t('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(t('Delete'))),
+        ],
+      ),
+    );
+    if (yes != true) return false;
+    final result = await _list!.delete(id);
+    if (!result.ok && mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result.problem)));
+    return result.ok;
+  }
+
+  Future<void> _search() async {
+    final list = _list!;
+    final values = await showCrudSearch(context, list.schema!, list.filters, hidden: widget.fixed.keys.toSet());
+    if (values != null) await list.search(values);
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(listenable: _list!, builder: (context, _) => _page(context, _list!));
+
+  Widget _page(BuildContext context, CrudListController list) {
+    final schema = list.schema;
+    final t = list.source.text;
+    final sortable = schema?.columns.where((c) => c.sortable).toList() ?? const [];
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(schema?.title ?? widget.title ?? ''),
+        actions: [
+          if (schema != null && schema.search.any((s) => !widget.fixed.containsKey(s.name)))
+            IconButton(
+              tooltip: t('Search'),
+              onPressed: _search,
+              icon: Badge(isLabelVisible: list.filters.isNotEmpty, label: Text('${list.filters.length}'), child: const Icon(Icons.search)),
+            ),
+          if (sortable.isNotEmpty)
+            PopupMenuButton<ColumnSchema>(
+              icon: const Icon(Icons.sort),
+              tooltip: t('Sort'),
+              // Choosing the same column again turns the order around.
+              onSelected: (c) => list.sortBy(SortSchema(c.name, descending: list.sort?.name == c.name && !list.sort!.descending)),
+              itemBuilder: (_) => [
+                for (final column in sortable)
+                  PopupMenuItem(
+                    value: column,
+                    child: Row(
+                      spacing: 8,
+                      children: [
+                        Text(column.title),
+                        if (list.sort?.name == column.name) Icon(list.sort!.descending ? Icons.arrow_downward : Icons.arrow_upward, size: 18),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+        ],
+      ),
+      floatingActionButton: schema != null && schema.permissions.create
+          ? FloatingActionButton(tooltip: '${t('New')} ${schema.itemTitle}', onPressed: () => _edit(null), child: const Icon(Icons.add))
+          : null,
+      body: _body(context, list),
+    );
+  }
+
+  Widget _body(BuildContext context, CrudListController list) {
+    final failure = list.failure;
+    if (list.rows.isEmpty) {
+      if (failure != null) return CrudMessage.failure(failure, list.source, list.schema == null ? list.open : list.refresh);
+      if (list.schema == null || list.loading) return const Center(child: CircularProgressIndicator());
+      return CrudMessage(
+        list.source.text('Nothing here'),
+        action: list.filters.isEmpty ? null : list.source.text('Clear'),
+        onAction: () => list.search(const {}),
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: list.refresh,
+      // Only the rows on screen are built, however long the list is.
+      child: ListView.builder(
+        padding: const EdgeInsets.only(bottom: 88), // the add button doesn't cover the last row
+        itemCount: list.rows.length + 1,
+        itemBuilder: (context, index) {
+          if (index < list.rows.length) return _row(context, list, list.rows[index]);
+          return _end(context, list);
+        },
+      ),
+    );
+  }
+
+  /// Below the last row: asks for more rows when it comes into view, or says what went wrong.
+  Widget _end(BuildContext context, CrudListController list) {
+    if (list.failure case final failure?) {
+      return ListTile(
+        title: Text(failure.problem, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+        trailing: TextButton(onPressed: list.loadMore, child: Text(list.source.text('Try again'))),
+      );
+    }
+    if (!list.hasMore) return const SizedBox.shrink();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) list.loadMore();
+    });
+    return const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()));
+  }
+
+  Widget _row(BuildContext context, CrudListController list, CrudRow row) {
+    final schema = list.schema!;
+    final id = list.idOf(row);
+    bool can(String action, bool allowed) => allowed && schema.rowActions.any((a) => a.id == action && a.enabledFor(row));
+    final canDelete = can('delete', schema.permissions.delete);
+    final tile = CrudRowTile(
+      schema: schema,
+      row: row,
+      onEdit: can('edit', schema.permissions.update) ? () => _edit(id) : null,
+      onDelete: canDelete ? () => _confirmDelete(id) : null,
+      onChild: (child) => Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => CrudPageView(child.page, title: child.title, fixed: {child.field: id}),
+      )),
+    );
+    if (!canDelete) return KeyedSubtree(key: ValueKey(id), child: tile);
+    return Dismissible(
+      key: ValueKey(id),
+      direction: DismissDirection.endToStart,
+      // The controller takes the row out itself, so the swipe always springs back.
+      confirmDismiss: (_) async {
+        await _confirmDelete(id);
+        return false;
+      },
+      background: ColoredBox(
+        color: Theme.of(context).colorScheme.errorContainer,
+        child: const Align(alignment: AlignmentDirectional.centerEnd, child: Padding(padding: EdgeInsets.all(24), child: Icon(Icons.delete_outline))),
+      ),
+      child: tile,
+    );
+  }
+}
