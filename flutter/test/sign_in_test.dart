@@ -74,11 +74,13 @@ void main() {
     final a = auth();
     expect(await a.signIn('sara', 'right'), 200);
     final before = a.headers;
+    expect(a.refreshToken, 'r1');
     expect(await a.useTokens({'nothing': 'here'}), isFalse);
     expect(a.headers, before);
     expect(await a.useTokens({'accessToken': 'switched', 'refreshToken': 'r-switched', 'expiresIn': 900}), isTrue);
     expect(a.headers['Authorization'], 'Bearer switched');
     expect(jsonDecode(store.value!)['refresh'], 'r-switched');
+    expect(a.refreshToken, 'r-switched');
   });
 
   test('after signing in once, a restarted app is still signed in', () async {
