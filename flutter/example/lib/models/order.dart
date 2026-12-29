@@ -5,6 +5,7 @@ import 'customer.dart';
 enum OrderStatus { open, paid, cancelled }
 
 @CrudPage('orders', defaultSort: 'placed desc')
+@RowAction('pay', label: 'Mark as paid', enabledBy: 'canPay')
 class Order {
   int id = 0;
 
@@ -19,4 +20,6 @@ class Order {
 
   @Grid() @Search() @Field()
   OrderStatus status = OrderStatus.open;
+
+  bool get canPay => status == OrderStatus.open;
 }

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../data/api_source.dart';
 import '../data/crud_source.dart';
+import '../data/local_source.dart';
 import '../format/crud_format.dart';
 import '../schema/page_schema.dart';
 import 'crud_confirm.dart';
@@ -24,7 +24,7 @@ class _CrudHistoryState extends State<CrudHistory> {
   CrudResult<List<CrudRow>>? _entries;
   final _names = <String, Map<String, String>>{}; // the text of each looked-up value, by field
 
-  ApiSource get _api => CrudScope.of(context).source as ApiSource;
+  CrudSource get _source => CrudScope.of(context).source;
 
   @override
   void didChangeDependencies() {
@@ -33,7 +33,7 @@ class _CrudHistoryState extends State<CrudHistory> {
   }
 
   Future<void> _load() async {
-    final api = _api, page = widget.schema.page;
+    final api = _source, page = widget.schema.page;
     final result = await api.changes(page, widget.id);
     await Future.wait([
       for (final field in widget.schema.fields.where((f) => f.lookupPage != null))
@@ -69,21 +69,21 @@ class _CrudHistoryState extends State<CrudHistory> {
   String _change(String old, String now) => widget.schema.rtl ? '\u2068$old\u2069 ← \u2068$now\u2069' : '$old → $now';
 
   Future<void> _restore(CrudRow entry) async {
-    final t = _api.text;
+    final t = _source.text;
     if (!await confirm(context, t('Restore?'), yes: t('Restore'), no: t('Cancel'))) return;
-    final result = await _api.restoreChange(widget.schema.page, asText(entry['rowId']), entry['id'] as Object);
+    final result = await _source.restoreChange(widget.schema.page, asText(entry['rowId']), entry['id'] as Object);
     if (!mounted) return;
     result.ok ? Navigator.pop(context, true) : showProblem(context, result.problem);
   }
 
   @override
   Widget build(BuildContext context) {
-    final t = _api.text, entries = _entries;
+    final t = _source.text, entries = _entries;
     return Scaffold(
       appBar: AppBar(title: Text('${t(widget.id == null ? 'Deleted items' : 'History')} · ${widget.schema.title}')),
       body: switch (entries) {
         null => const Center(child: CircularProgressIndicator()),
-        CrudResult(ok: false) => CrudMessage.failure(entries, _api, _load),
+        CrudResult(ok: false) => CrudMessage.failure(entries, _source, _load),
         CrudResult(value: []) => CrudMessage(t('No history yet.')),
         _ => ListView.separated(
             itemCount: entries.value!.length,
@@ -95,8 +95,8 @@ class _CrudHistoryState extends State<CrudHistory> {
   }
 
   Widget _entry(CrudRow entry, int index) {
-    final t = _api.text, schema = widget.schema, action = asText(entry['action']);
-    final who = [asText(entry['userName']), asText(entry['userId']), t('System')].firstWhere((text) => text.isNotEmpty);
+    final t = _source.text, schema = widget.schema, action = asText(entry['action']);
+    final who = [asText(entry['userName']), asText(entry['userId']), if (_source is! LocalSource) t('System')].where((text) => text.isNotEmpty).firstOrNull;
     final when = display(entry['at'], const ColumnSchema(name: 'at', title: '', type: 'dateTime'), schema, toZone: CrudScope.of(context).toZone);
     final current = widget.id != null && index == 0 && action != 'delete';
     final allowed = widget.id == null ? action == 'delete' && schema.permissions.create : action != 'delete' && schema.permissions.update;
@@ -104,7 +104,7 @@ class _CrudHistoryState extends State<CrudHistory> {
         ? [for (final c in _changes(entry)) (c['field'] as String, _change(_show(c['field'], c['old']), _show(c['field'], c['new'])))]
         : [for (final e in (entry['values'] as CrudRow? ?? const {}).entries) (e.key, _show(e.key, e.value))];
     return ListTile(
-      title: Text('${t(action)} · $who'),
+      title: Text(who == null ? t(action) : '${t(action)} · $who'),
       subtitle: Text([when, for (final (name, text) in lines) '${_field(name)?.label ?? name}: $text'].join('\n')),
       trailing: current
           ? Text(t('Current'))

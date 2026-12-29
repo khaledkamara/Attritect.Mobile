@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:attritect_mobile/attritect_mobile.dart';
 import 'package:attritect_mobile_example/crud_pages.g.dart';
 import 'package:attritect_mobile_example/main.dart';
@@ -38,8 +40,8 @@ void main() {
   });
 
   // Every source on the phone passes the same tests, so changing one for another changes nothing for people.
-  localSourceTests('memory', () => MemorySource(pages: crudPages, texts: arabic));
-  localSourceTests('sqlite', () => SqliteSource(pages: crudPages, texts: arabic, file: inMemoryDatabasePath, factory: databaseFactoryFfiNoIsolate));
+  localSourceTests('memory', () => MemorySource(pages: crudPages, texts: arabic, history: true));
+  localSourceTests('sqlite', () => SqliteSource(pages: crudPages, texts: arabic, history: true, file: inMemoryDatabasePath, factory: databaseFactoryFfiNoIsolate));
 }
 
 void localSourceTests(String name, LocalSource Function() create) {
@@ -50,6 +52,92 @@ void localSourceTests(String name, LocalSource Function() create) {
   });
 
   group(name, () {
+    Future<List<CrudRow>> rows(String page, [Map<String, String> filters = const {}]) async => (await source.list(page, CrudQuery(size: 5000, filters: filters))).value!.items;
+    CrudFile csv(String text) => CrudFile('a.csv', utf8.encode(text));
+
+    test('soft-deleted rows can be restored, or deleted for good', () async {
+      await source.delete('products', '1');
+      await source.delete('products', '2');
+      expect((await source.get('products', '1')).status, 404);
+      expect(await rows('products'), hasLength(39 - 1));
+      final deleted = (await source.deleted('products', const CrudQuery(filters: {'name': 'product 1'}))).value!;
+      expect((deleted.total, deleted.items.single['price']), (1, 9.95));
+      expect((await source.restoreDeleted('products', '1')).ok, isTrue);
+      expect((await source.get('products', '1')).value!['name'], 'Product 1');
+      expect((await source.purge('products', '2')).ok, isTrue);
+      expect((await source.deleted('products', const CrudQuery())).value!.total, 0);
+      expect((await source.restoreDeleted('products', '2')).status, 404);
+      expect((await source.deleted('customers', const CrudQuery())).status, 404, reason: 'a page that deletes for good');
+    });
+
+    test('history shows each change and takes it back', () async {
+      final before = (await source.get('customers', '1')).value!;
+      await source.save('customers', '1', {...before, 'name': 'B'});
+      await source.save('customers', '1', {...before, 'name': 'C', 'active': false});
+      await source.save('customers', '1', {...before, 'name': 'C', 'active': false});
+      final changes = (await source.changes('customers', '1')).value!;
+      expect(changes.map((c) => c['action']), ['update', 'update'], reason: 'saving the same again is no change');
+      expect(changes.first['changes'], [{'field': 'name', 'old': 'B', 'new': 'C'}, {'field': 'active', 'old': true, 'new': false}]);
+      expect((await source.restoreChange('customers', '1', changes.last['id'] as Object)).ok, isTrue);
+      final now = (await source.get('customers', '1')).value!;
+      expect((now['name'], now['active']), ('B', true));
+      final order = (await source.get('orders', '1')).value!;
+      await source.save('orders', '1', {...order, 'placed': (order['placed'] as String).substring(0, 16)});
+      expect((await source.changes('orders', '1')).value, isEmpty, reason: 'the form leaves the seconds out');
+    });
+
+    test('a deleted row comes back from the history, after its parent', () async {
+      final count = (await rows('orders', {'customerId': '2'})).length;
+      await source.delete('customers', '2');
+      final orders = (await source.changes('orders')).value!;
+      expect((orders.length, orders.first['values'].containsKey('id')), (count, false));
+      Future<CrudResult<void>> back(String page, CrudRow c) => source.restoreChange(page, c['rowId'] as String, c['id'] as Object);
+      expect((await back('orders', orders.first)).message, contains('Restore that one first'));
+      final customer = (await source.changes('customers')).value!.single;
+      expect((await back('customers', customer)).ok, isTrue);
+      expect((await back('orders', orders.first)).ok, isTrue);
+      expect(await rows('orders', {'customerId': '2'}), hasLength(1));
+      expect((await source.changes('customers')).value, isEmpty);
+      expect((await back('customers', customer)).status, 409);
+    });
+
+    test('a CSV file goes out and comes back', () async {
+      await source.save('categories', null, {'name': '=1+1, "x"'});
+      final all = utf8.decode((await source.exportFile('categories', 'csv', const CrudQuery())).value!.bytes);
+      expect(all, contains('"\'=1+1, ""x"""'));
+      expect((await source.importFile('categories', csv(all), dryRun: true, match: 'name')).value!['updated'], 4);
+      final file = (await source.exportFile('products', 'csv', const CrudQuery(filters: {'name': 'Product 1'}))).value!;
+      final lines = const LineSplitter().convert(utf8.decode(file.bytes));
+      expect((lines.first, lines[1], lines.length), ('Name,Price,Category,Notes', 'Product 1,9.95,Games,', 12));
+    });
+
+    test('an import is checked first, and keeps all or only the good rows', () async {
+      final file = csv('name;category;price;other\nNew ١;books;١٢.٥;x\n;Books;1;\nBad;Nothing;abc;');
+      final check = (await source.importFile('products', file, dryRun: true)).value!;
+      expect((check['rows'], check['created'], check['failed'], check['imported']), (3, 1, 2, false));
+      expect([for (final e in check['errors'] as List) (e['row'], e['field'])], [(3, 'name'), (4, 'categoryId'), (4, 'price')]);
+      expect(check['unknownColumns'], ['other']);
+      expect((await source.importFile('products', file, dryRun: false)).value!['imported'], isFalse);
+      expect(await rows('products'), hasLength(40));
+      expect((await source.importFile('products', file, dryRun: false, validRows: true)).value!['imported'], isTrue);
+      final added = (await rows('products', {'name': 'New'})).single;
+      expect((added['categoryId'], added['price']), (1, 12.5));
+    });
+
+    test('an import changes rows with the same value, and finds the same value twice', () async {
+      final report = (await source.importFile('customers', csv('Name,Email,Joined\nChanged,C1@example.com,2026-01-02\nNew,new@example.com,2026/01/02'), dryRun: false, match: 'email')).value!;
+      expect((report['updated'], report['created']), (1, 1));
+      final changed = (await source.get('customers', '1')).value!;
+      expect((changed['name'], changed['active'], changed['joined']), ('Changed', true, '2026-01-02'));
+      expect((await rows('customers', {'name': 'New'})).single['active'], isTrue, reason: 'the class starts with true');
+      final twice = (await source.importFile('categories', csv('Name\nA\na'), dryRun: true)).value!;
+      expect((twice['created'], twice['failed']), (1, 1));
+      expect((await source.importFile('categories', csv('Nope\nA'), dryRun: true)).value!['failed'], 1);
+      expect((await source.importFile('categories', CrudFile('a.xlsx', utf8.encode('x')), dryRun: true)).status, 400);
+      final child = (await source.importFile('orders', csv('Amount,Status\n5,paid'), dryRun: false, fixed: {'customerId': '3'})).value!;
+      expect(child['created'], 1);
+    });
+
     test('search, sort and paging', () async {
       final result = await source.list('customers', const CrudQuery(size: 10, sort: SortSchema('joined', descending: true), filters: {'name': '000', 'active': 'true'}));
       expect(result.value!.total, 7); // 0001-0009 without 4 and 8

@@ -20,12 +20,21 @@ String? validateField(FieldSchema field, Object? value, String culture) {
   return null;
 }
 
+/// What a new row's field starts with, from the Dart class. Empty text, 0 and false mean "nothing entered yet", except as an
+/// enum's value.
+Object? startValue(FieldSchema field, CrudRow newRow) {
+  final value = newRow[field.name];
+  return field.type != 'enum' && (value == '' || value == 0 || value == false) ? null : value;
+}
+
 /// Every broken rule of a row, by field name.
 Map<String, List<String>> validateRow(PageSchema schema, CrudRow values) => {
       for (final field in schema.fields)
         if (!field.readOnly)
           if (validateField(field, values[field.name], schema.culture) case final message?) field.name: [message],
     };
+
+String invalidMessage(FieldSchema field, String culture) => _message('pattern', culture, field);
 
 String uniqueMessage(FieldSchema field, String culture) => _message('unique', culture, field);
 

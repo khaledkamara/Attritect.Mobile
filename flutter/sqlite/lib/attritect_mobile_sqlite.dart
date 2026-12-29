@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:attritect_mobile/attritect_mobile.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -10,7 +12,7 @@ import 'package:sqflite/sqflite.dart';
 /// Nothing is ever dropped: a removed property leaves its column and values in the file. Rows are not encrypted; they are in
 /// the app's private folder.
 class SqliteSource extends LocalSource {
-  SqliteSource({required super.pages, super.texts, this.file = 'app.db', this.factory});
+  SqliteSource({required super.pages, super.texts, super.history, this.file = 'app.db', this.factory});
 
   /// The file's name in the app's database folder, or a full path.
   final String file;
@@ -22,6 +24,14 @@ class SqliteSource extends LocalSource {
   Future<Database> get database => _database ??= _open();
   Future<Database>? _database;
 
+  /// Inside [together], its transaction: SQLite waits for that one to end before it does anything else.
+  Future<DatabaseExecutor> get _db async => Zone.current[this] as Transaction? ?? await database;
+
+  @override
+  Future<T> together<T>(Future<T> Function() work) async => Zone.current[this] != null
+      ? work()
+      : (await database).transaction((txn) => runZoned(work, zoneValues: {this: txn}));
+
   Future<void> close() async {
     final open = _database;
     _database = null;
@@ -32,7 +42,7 @@ class SqliteSource extends LocalSource {
     try {
       final db = await (factory ?? databaseFactory).openDatabase(file);
       await db.transaction((txn) async {
-        for (final page in pages) {
+        for (final page in stored) {
           await _prepare(txn, page);
         }
       });
@@ -86,7 +96,7 @@ class SqliteSource extends LocalSource {
   Future<CrudResult<CrudRows>> list(String page, CrudQuery query) async {
     final schema = find(page)?.schema;
     if (schema == null) return const CrudResult.failed(404);
-    final wanted = conditions(schema, query.filters);
+    final wanted = LocalSource.conditions(schema, query.filters);
     if (wanted == null) return const CrudResult.ok(CrudRows([], 0));
 
     final arguments = <Object?>[];
@@ -100,7 +110,7 @@ class SqliteSource extends LocalSource {
     ].join(', ');
     final table = _name(page), skip = (query.page - 1) * query.size;
 
-    final db = await database;
+    final db = await _db;
     final rows = await db.rawQuery('SELECT * FROM $table$where ORDER BY $order LIMIT ? OFFSET ?', [...arguments, query.size, skip]);
     // A page that isn't full is the last one, so its rows give the total without counting.
     final last = rows.length < query.size && (rows.isNotEmpty || skip == 0);
@@ -125,51 +135,49 @@ class SqliteSource extends LocalSource {
   Future<CrudResult<CrudRow>> get(String page, String id) async {
     final schema = find(page)?.schema;
     if (schema == null) return const CrudResult.failed(404);
-    final rows = await (await database).query(_name(page), where: '${_name(schema.key)} = ?', whereArgs: [id]);
+    final rows = await (await _db).query(_name(page), where: '${_name(schema.key)} = ?', whereArgs: [id]);
     return rows.isEmpty ? const CrudResult.failed(404) : CrudResult.ok(_fromSql(rows.single, _types(schema)));
   }
 
   @override
-  Future<List<Object>> insertAll(String page, List<CrudRow> rows) async {
-    final key = find(page)!.schema.key;
-    return (await database).transaction((txn) async {
-      final batch = txn.batch();
-      for (final row in rows) {
-        batch.insert(_name(page), _row(row));
-      }
-      final numbers = await batch.commit();
-      return [for (final (i, row) in rows.indexed) (row[key] ?? numbers[i]) as Object];
-    });
-  }
+  Future<List<Object>> insertAll(String page, List<CrudRow> rows) => together(() async {
+        final key = find(page)!.schema.key;
+        final batch = (await _db).batch();
+        for (final row in rows) {
+          batch.insert(_name(page), _row(row));
+        }
+        final numbers = await batch.commit();
+        return [for (final (i, row) in rows.indexed) (row[key] ?? numbers[i]) as Object];
+      });
 
   @override
   Future<bool> change(String page, String id, CrudRow values) async =>
-      await (await database).update(_name(page), _row(values), where: '${_name(find(page)!.schema.key)} = ?', whereArgs: [id]) > 0;
+      await (await _db).update(_name(page), _row(values), where: '${_name(find(page)!.schema.key)} = ?', whereArgs: [id]) > 0;
 
   static Map<String, Object?> _row(CrudRow row) => {for (final MapEntry(:key, :value) in row.entries) _name(key): _toSql(value)};
 
   @override
-  Future<bool> taken(String page, String field, Object value, String? id) async {
-    final other = id == null ? '' : ' AND ${_name(find(page)!.schema.key)} <> ?';
-    final rows = await (await database).rawQuery(
-      'SELECT 1 FROM ${_name(page)} WHERE ${_name(field)} = ? COLLATE NOCASE$other LIMIT 1',
-      [_toSql(value), ?id],
+  Future<String?> holder(String page, String field, Object value, [String? except]) async {
+    final key = _name(find(page)!.schema.key), other = except == null ? '' : ' AND $key <> ?';
+    final rows = await (await _db).rawQuery(
+      'SELECT $key AS id FROM ${_name(page)} WHERE ${_name(field)} = ? COLLATE NOCASE$other LIMIT 1',
+      [_toSql(value), ?except],
     );
-    return rows.isNotEmpty;
+    return rows.isEmpty ? null : '${rows.single['id']}';
   }
 
   @override
-  Future<bool> remove(String page, String id) async => (await database).transaction((txn) => _remove(txn, page, id));
+  Future<bool> remove(String page, String id) async => together(() async => _remove(await _db, page, id));
 
-  Future<bool> _remove(Transaction txn, String page, String id) async {
+  Future<bool> _remove(DatabaseExecutor db, String page, String id) async {
     final schema = find(page)!.schema;
     for (final child in schema.children) {
       final childKey = _name(find(child.page)!.schema.key);
-      for (final row in await txn.rawQuery('SELECT $childKey AS id FROM ${_name(child.page)} WHERE ${_name(child.field)} = ?', [id])) {
-        await _remove(txn, child.page, '${row['id']}');
+      for (final row in await db.rawQuery('SELECT $childKey AS id FROM ${_name(child.page)} WHERE ${_name(child.field)} = ?', [id])) {
+        await _remove(db, child.page, '${row['id']}');
       }
     }
-    return await txn.delete(_name(page), where: '${_name(schema.key)} = ?', whereArgs: [id]) > 0;
+    return await db.delete(_name(page), where: '${_name(schema.key)} = ?', whereArgs: [id]) > 0;
   }
 
   @override
@@ -182,7 +190,7 @@ class SqliteSource extends LocalSource {
       if (ids.isNotEmpty) '$key IN (${List.filled(ids.length, '?').join(', ')})',
       if (search != null && search.trim().isNotEmpty) _condition(LocalFilter(schema.lookupText ?? schema.key, 'contains', search.trim()), arguments),
     ].join(' AND ');
-    final rows = await (await database).rawQuery(
+    final rows = await (await _db).rawQuery(
       'SELECT $key AS value, $text AS text FROM ${_name(page)}${where.isEmpty ? '' : ' WHERE $where'} ORDER BY $text COLLATE NOCASE LIMIT ?',
       [...arguments, take],
     );

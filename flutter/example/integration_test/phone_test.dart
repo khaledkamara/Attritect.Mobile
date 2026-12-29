@@ -12,6 +12,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
+import 'helpers.dart';
+
 /// A small server with the token rules of `Attritect.SignIn`: an access token works until [expire], a refresh token once.
 class Server {
   late HttpServer http;
@@ -57,23 +59,9 @@ class Server {
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  Future<void> tap(WidgetTester tester, Finder finder) async {
-    await tester.tap(finder);
-    await tester.pumpAndSettle();
-  }
-
-  /// Real files and calls take real time.
-  Future<void> waitFor(WidgetTester tester, Finder finder) async {
-    for (var i = 0; i < 100 && finder.evaluate().isEmpty; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    expect(finder, findsWidgets);
-    await tester.pumpAndSettle();
-  }
-
   testWidgets('rows stay in the phone\'s SQLite after a restart', (tester) async {
     final name = 'موسيقى ${DateTime.now().millisecondsSinceEpoch}';
-    final first = SqliteSource(pages: crudPages, file: 'phone_test.db');
+    final first = SqliteSource(pages: crudPages, history: true, file: 'phone_test.db');
     await tester.pumpWidget(CrudApp(key: const ValueKey(1), source: first));
     await waitFor(tester, find.text('Categories'));
     await tap(tester, find.text('Categories'));
@@ -82,13 +70,18 @@ void main() {
     await tester.enterText(find.byType(TextField), name);
     await tap(tester, find.text('Save'));
     await waitFor(tester, find.text(name));
+    await first.save('products', null, {'name': name, 'categoryId': 1, 'price': 5});
+    await first.delete('products', '${(await first.list('products', const CrudQuery())).value!.items.first['id']}');
     await first.close();
 
-    final second = SqliteSource(pages: crudPages, file: 'phone_test.db');
+    final second = SqliteSource(pages: crudPages, history: true, file: 'phone_test.db');
     await tester.pumpWidget(CrudApp(key: const ValueKey(2), source: second));
     await waitFor(tester, find.text('Categories'));
     await tap(tester, find.text('Categories'));
     await waitFor(tester, find.text(name));
+    final deleted = (await second.deleted('products', const CrudQuery())).value!.items.first;
+    expect((await second.restoreDeleted('products', '${deleted['id']}')).ok, isTrue);
+    expect((await second.changes('products', '${deleted['id']}')).value!.map((c) => c['action']), containsAll(['create', 'delete', 'restore']));
     await second.close();
   });
 

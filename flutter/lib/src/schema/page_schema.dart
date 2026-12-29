@@ -33,7 +33,7 @@ class PermissionsSchema {
 
   final bool create, update, delete;
 
-  /// Bringing soft-deleted rows back, and removing them for good (pages of a server).
+  /// Bringing soft-deleted rows back, and removing them for good. Sources on the phone keep deleted rows when [restore] is true.
   final bool restore, purge;
 }
 
@@ -158,13 +158,26 @@ class SearchSchema {
 }
 
 class RowActionSchema {
-  const RowActionSchema(this.id, {this.enabledBy});
-  RowActionSchema.fromJson(Json json) : this(json['id'], enabledBy: json['enabledBy']);
+  const RowActionSchema(this.id, {this.label, this.navigate, this.enabledBy});
+  RowActionSchema.fromJson(Json json) : this(json['id'], label: json['label'], navigate: json['navigate'], enabledBy: json['enabledBy']);
 
   final String id;
-  final String? enabledBy;
+  final String? label, navigate, enabledBy;
 
-  bool enabledFor(CrudRow row) => enabledBy == null || !row.containsKey(enabledBy) || row[enabledBy] == true;
+  /// Edit, delete and child pages have their own place in the menu.
+  bool get isCustom => id != 'edit' && id != 'delete' && !id.startsWith('child:');
+
+  /// [page] works out a getter of the Dart class, which isn't in the row.
+  bool enabledFor(CrudRow row, [CrudPageDef<Object?>? page]) {
+    final name = enabledBy;
+    if (name == null) return true;
+    return row.containsKey(name) ? row[name] == true : page?.flag(name, row) ?? true;
+  }
+
+  /// [navigate] with the row's values filled in.
+  Uri? link(CrudRow row) => navigate == null
+      ? null
+      : Uri.tryParse(navigate!.replaceAllMapped(RegExp(r'\{(\w+)\}'), (m) => Uri.encodeComponent('${row[m[1]] ?? ''}')));
 }
 
 class SortSchema {
@@ -274,7 +287,10 @@ class PageSchema {
             placeholder: f.placeholder == null ? null : text(f.placeholder!), choices: choices(f.choices), initial: f.initial,
           ),
       ],
-      rowActions: rowActions,
+      rowActions: [
+        for (final a in rowActions)
+          RowActionSchema(a.id, label: a.label == null ? null : text(a.label!), navigate: a.navigate, enabledBy: a.enabledBy),
+      ],
       sort: sort,
       parentPage: parentPage,
       parentField: parentField,
@@ -286,7 +302,7 @@ class PageSchema {
 
 /// A class with `@CrudPage`, as the generator writes it: its description, and how to turn rows into objects and back.
 class CrudPageDef<T> {
-  const CrudPageDef({required this.schema, required this.fromRow, required this.toRow, this.newRow});
+  const CrudPageDef({required this.schema, required this.fromRow, required this.toRow, this.newRow, this.flags = const {}});
 
   final PageSchema schema;
   final T Function(CrudRow row) fromRow;
@@ -294,6 +310,11 @@ class CrudPageDef<T> {
 
   /// What a new object starts with, made again for each form (so `DateTime.now()` is now).
   final CrudRow Function()? newRow;
+
+  /// The `bool`s that switch row actions on and off, by name.
+  final Map<String, bool Function(T item)> flags;
+
+  bool? flag(String name, CrudRow row) => flags[name]?.call(fromRow(row));
 }
 
 /// One entry of the menu.

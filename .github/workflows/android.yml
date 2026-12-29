@@ -55,9 +55,27 @@ jobs:
           flutter build apk --release --split-per-abi --dart-define=STORE=sqlite
           ls -l build/app/outputs/flutter-apk/*.apk | awk '{printf "| %s | %.1f MB |\n", $9, $5/1048576}' | sed 's#build/app/outputs/flutter-apk/##' > $RUNNER_TEMP/sizes.txt
 
-      - name: Test on the phone
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Test on the phone, with a real C# server
         working-directory: flutter/example
-        run: timeout 900 flutter test integration_test -d emulator-5554
+        run: |
+          dotnet build server -v q
+          nohup dotnet run --project server --no-build --urls http://0.0.0.0:5199 > $RUNNER_TEMP/out/server.txt 2>&1 &
+          timeout 60 bash -c 'until curl -sf -o /dev/null localhost:5199/api/crud/pages; do sleep 1; done'
+          for t in phone server; do
+            timeout 600 flutter test integration_test/${t}_test.dart -d emulator-5554 --dart-define=API=http://10.0.2.2:5199
+          done
+
+      - name: Test Android's file screens
+        if: ${{ !cancelled() }}
+        working-directory: flutter/example
+        run: |
+          nohup node ../tool/android_files.mjs > $RUNNER_TEMP/out/files.txt 2>&1 &
+          timeout 420 flutter test integration_test/files_test.dart -d emulator-5554 --dart-define=FILES=true || { adb exec-out screencap -p > $RUNNER_TEMP/out/files.png; tail -40 $RUNNER_TEMP/out/files.txt; exit 1; }
+          cat $RUNNER_TEMP/out/files.txt; kill %1 || true
 
       - name: Release app - start, memory, crashes
         if: ${{ !cancelled() }}
@@ -87,7 +105,7 @@ jobs:
           adb shell pidof $APP
           ! grep -E "FATAL EXCEPTION|E/flutter|E flutter" $RUNNER_TEMP/out/log.txt
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: phone

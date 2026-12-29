@@ -1,5 +1,6 @@
 import '../format/crud_text.dart';
 import '../schema/page_schema.dart';
+import 'crud_files.dart';
 
 /// Which rows to show: a 1-based page, a size, a sort and filters keyed like the API (`name`, `price.from`).
 class CrudQuery {
@@ -74,6 +75,43 @@ abstract class CrudSource {
 
   /// Options for a drop-down: matching [search], or the ones in [ids] to label a value already chosen.
   Future<CrudResult<List<LookupItem>>> lookup(String page, {String? search, List<String> ids = const [], int take = 30});
+
+  /// Whether it keeps who changed what.
+  bool get history => false;
+
+  /// The files it reads and writes: `xlsx`, `csv`, or none.
+  List<String> get fileFormats => const [];
+
+  /// Soft-deleted rows, with the filters and sort of the list.
+  Future<CrudResult<CrudRows>> deleted(String page, CrudQuery query) async => const CrudResult.failed(404);
+
+  Future<CrudResult<void>> restoreDeleted(String page, String id) async => const CrudResult.failed(404);
+
+  /// Removes a soft-deleted row for good.
+  Future<CrudResult<void>> purge(String page, String id) async => const CrudResult.failed(404);
+
+  /// The changes of one row, newest first, or the rows deleted lately without an [id].
+  Future<CrudResult<List<CrudRow>>> changes(String page, [String? id]) async => const CrudResult.failed(404);
+
+  /// Gives a row the values it had after one change.
+  Future<CrudResult<void>> restoreChange(String page, String id, Object change) async => const CrudResult.failed(404);
+
+  /// The rows of a list as a file, in one of the [fileFormats].
+  Future<CrudResult<CrudFile>> exportFile(String page, String format, CrudQuery query) async => const CrudResult.failed(404);
+
+  /// An empty file with the page's columns. [children] adds a sheet for each child page (Excel only).
+  Future<CrudResult<CrudFile>> importTemplate(String page, String format, {bool children = false}) async => const CrudResult.failed(404);
+
+  /// Checks a file ([dryRun]) or adds its rows. [validRows] skips rows with problems; [match] updates rows with the same value.
+  Future<CrudResult<CrudRow>> importFile(
+    String page,
+    CrudFile file, {
+    required bool dryRun,
+    Map<String, String> fixed = const {},
+    bool validRows = false,
+    String? match,
+  }) async =>
+      const CrudResult.failed(404);
 
   /// Rows as objects, for your own screens and code: `source.items(customersPage)`.
   Future<List<T>> items<T>(CrudPageDef<T> page, [CrudQuery query = const CrudQuery()]) async {

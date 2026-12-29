@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../data/api_source.dart';
 import '../data/crud_files.dart';
+import '../data/crud_source.dart';
 import '../schema/page_schema.dart';
 import 'crud_confirm.dart';
 import 'crud_scope.dart';
@@ -24,9 +24,9 @@ class _CrudImportState extends State<CrudImport> {
   String _match = '';
   bool _validRows = false, _busy = false, _done = false;
 
-  ApiSource get _api => CrudScope.of(context).source as ApiSource;
+  CrudSource get _source => CrudScope.of(context).source;
   CrudFiles get _files => CrudScope.of(context).files!;
-  String _t(String key) => _api.text(key);
+  String _t(String key) => _source.text(key);
   int _number(String name) => (_report?[name] as num?)?.toInt() ?? 0;
   List<Object?> _list(String name) => _report?[name] as List? ?? const [];
 
@@ -34,7 +34,7 @@ class _CrudImportState extends State<CrudImport> {
   bool get _ready => _report?['dryRun'] == true && (_number('failed') == 0 || (_validRows && _number('created') + _number('updated') > 0));
 
   Future<void> _template(String format, {bool children = false}) async {
-    final result = await _api.importTemplate(widget.schema.page, format, children: children);
+    final result = await _source.importTemplate(widget.schema.page, format, children: children);
     if (result.ok) {
       await _files.save(result.value!);
     } else if (mounted) {
@@ -55,7 +55,7 @@ class _CrudImportState extends State<CrudImport> {
 
   Future<void> _run({required bool dryRun}) async {
     setState(() => _busy = true);
-    final result = await _api.importFile(widget.schema.page, _file!,
+    final result = await _source.importFile(widget.schema.page, _file!,
         dryRun: dryRun, fixed: widget.fixed, validRows: _validRows, match: _match.isEmpty ? null : _match);
     if (!mounted) return;
     setState(() {
@@ -68,7 +68,7 @@ class _CrudImportState extends State<CrudImport> {
 
   @override
   Widget build(BuildContext context) {
-    final schema = widget.schema;
+    final schema = widget.schema, excel = _source.fileFormats.contains('xlsx');
     final unique = [
       if (schema.permissions.update) ...[
         for (final f in schema.fields) if (f.unique && !f.readOnly) (f.name, f.label),
@@ -92,9 +92,9 @@ class _CrudImportState extends State<CrudImport> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(_t('Download template')),
-                  TextButton(onPressed: () => _template('xlsx'), child: Text(_t('Excel'))),
+                  if (excel) TextButton(onPressed: () => _template('xlsx'), child: Text(_t('Excel'))),
                   TextButton(onPressed: () => _template('csv'), child: Text(_t('CSV'))),
-                  if (schema.children.isNotEmpty && this.widget.fixed.isEmpty)
+                  if (excel && schema.children.isNotEmpty && this.widget.fixed.isEmpty)
                     TextButton(onPressed: () => _template('xlsx', children: true), child: Text(_t('Excel with child pages'))),
                 ],
               ),

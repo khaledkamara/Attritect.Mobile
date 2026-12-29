@@ -59,11 +59,7 @@ class _CrudFormState extends State<CrudForm> {
     });
   }
 
-  /// What the Dart class starts with. Empty text, 0 and false mean "nothing entered yet", except as an enum's value.
-  Object? _start(FieldSchema field) {
-    final value = (_newRow ??= _source.find(widget.schema.page)?.newRow?.call() ?? const {})[field.name];
-    return field.type != 'enum' && (value == '' || value == 0 || value == false) ? null : value;
-  }
+  Object? _start(FieldSchema field) => startValue(field, _newRow ??= _source.find(widget.schema.page)?.newRow?.call() ?? const {});
 
   Future<void> _save() async {
     FocusScope.of(context).unfocus();

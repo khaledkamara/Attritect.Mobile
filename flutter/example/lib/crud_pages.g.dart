@@ -75,6 +75,11 @@ final ordersPage = CrudPageDef<Order>(
       FieldSchema(name: 'amount', label: 'Amount', input: 'number', type: 'number', required: true, min: 0.01, max: 100000),
       FieldSchema(name: 'status', label: 'Status', input: 'select', type: 'enum', choices: [LookupItem('${OrderStatus.open.index}', 'Open'), LookupItem('${OrderStatus.paid.index}', 'Paid'), LookupItem('${OrderStatus.cancelled.index}', 'Cancelled')]),
     ],
+    rowActions: [
+      RowActionSchema('edit'),
+      RowActionSchema('delete'),
+      RowActionSchema('pay', label: 'Mark as paid', enabledBy: 'canPay'),
+    ],
   ),
   fromRow: (r) {
     final item = Order();
@@ -87,6 +92,7 @@ final ordersPage = CrudPageDef<Order>(
   },
   toRow: _ordersPageToRow,
   newRow: () => _ordersPageToRow(Order()),
+  flags: {'canPay': (i) => i.canPay},
 );
 
 CrudRow _ordersPageToRow(Order i) => {
@@ -111,6 +117,11 @@ final categoriesPage = CrudPageDef<Category>(
     fields: [
       FieldSchema(name: 'name', label: 'Name', input: 'text', type: 'string', required: true, unique: true, maxLength: 40, pattern: r'^[^<>]*$'),
     ],
+    rowActions: [
+      RowActionSchema('edit'),
+      RowActionSchema('delete'),
+      RowActionSchema('products', label: 'Products', navigate: '/products?f.categoryId={id}'),
+    ],
   ),
   fromRow: (r) {
     final item = Category();
@@ -132,12 +143,14 @@ final productsPage = CrudPageDef<Product>(
     page: 'products', title: 'Products', itemTitle: 'Product', key: 'id',
     lookupText: 'name', sort: SortSchema('name'),
     group: 'Stock',
+    permissions: const PermissionsSchema(restore: true, purge: true),
     columns: [
       ColumnSchema(name: 'name', title: 'Name', type: 'string', sortable: true),
       ColumnSchema(name: 'price', title: 'Price', type: 'number', sortable: true, format: 'N2'),
     ],
     search: [
       SearchSchema(name: 'name', label: 'Name', op: 'contains', input: 'text', type: 'string'),
+      SearchSchema(name: 'categoryId', label: 'Category', op: 'eq', input: 'number', type: 'integer'),
       SearchSchema(name: 'price', label: 'Price', op: 'between', input: 'number', type: 'number'),
     ],
     fields: [

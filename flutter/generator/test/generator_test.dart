@@ -21,6 +21,16 @@ enum Size { small, large }
     expect(code, allOf(contains('final userRolesPage = CrudPageDef<UserRole>'), contains("title: 'User roles'"), contains("label: 'First name'"), contains(r"group: 'Bob\'s'")));
   });
 
+  test('row actions, their bools and soft delete', () {
+    final code = run('''@CrudPage('a', delete: DeleteMode.soft) @RowAction('pay-now', enabledBy: 'open') @RowAction('go', label: 'Go', navigate: '/b?f.aId={id}')
+class A { int id = 0; @Grid() int x = 0; bool get open => x == 0; bool get canEdit => true; }''');
+    expect(code, allOf(contains("RowActionSchema('pay-now', label: 'Pay now', enabledBy: 'open')"), contains("navigate: '/b?f.aId={id}'")));
+    expect(code, allOf(contains("RowActionSchema('edit', enabledBy: 'canEdit')"), contains("'open': (i) => i.open"), contains('restore: true')));
+    expect(() => run("@CrudPage('a') @RowAction('p', enabledBy: 'x') class A { int id = 0; @Grid() int x = 0; }"), failsWith('"x" is not a bool'));
+    expect(() => run("@CrudPage('a') @RowAction('p', navigate: '/b/{y}') class A { int id = 0; @Grid() int x = 0; }"), failsWith('"y" is not a property'));
+    expect(() => run("@CrudPage('a') @RowAction('edit') class A { int id = 0; @Grid() int x = 0; }"), failsWith('already used'));
+  });
+
   test('comments with @CrudPage in them are not pages', () {
     expect(generatePages({'a.dart': '/// Like @CrudPage.\nclass A {}'}).pages, 0);
   });

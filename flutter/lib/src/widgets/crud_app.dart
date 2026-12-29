@@ -24,6 +24,8 @@ class CrudApp extends StatefulWidget {
     this.pageSize = 25,
     this.fields = const {},
     this.rows = const {},
+    this.actions = const {},
+    this.onLink,
     this.toZone,
     this.files,
   });
@@ -39,6 +41,12 @@ class CrudApp extends StatefulWidget {
   final int pageSize;
   final Map<String, FieldBuilder> fields;
   final Map<String, RowBuilder> rows;
+
+  /// What row actions do: `{'orders.pay': (context, row) async => ...}`. Answer true when the row changed.
+  final Map<String, RowActionHandler> actions;
+
+  /// Opens links of row actions that aren't pages of this app.
+  final LinkOpener? onLink;
   final ToZone? toZone;
 
   /// Chooses and saves files, for import and export: `DeviceFiles()`.
@@ -79,6 +87,8 @@ class _CrudAppState extends State<CrudApp> {
       pageSize: widget.pageSize,
       fields: widget.fields,
       rows: widget.rows,
+      actions: widget.actions,
+      onLink: widget.onLink,
       toZone: widget.toZone,
       files: widget.files,
       child: MaterialApp(

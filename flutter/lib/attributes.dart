@@ -8,9 +8,12 @@ enum Op { eq, notEq, contains, startsWith, gt, gte, lt, lte, between }
 /// Form inputs. `auto` follows the property's type.
 enum FieldType { auto, text, textArea, number, date, dateTime, checkbox, select }
 
+/// What deleting a row does. `soft` keeps it under "Deleted items", where it can be restored or deleted for good.
+enum DeleteMode { hard, soft }
+
 /// Makes the class a page: `@CrudPage('customers', group: 'Sales')`.
 class CrudPage {
-  const CrudPage(this.id, {this.title, this.itemTitle, this.group, this.defaultSort, this.lookupText, this.readOnly = false});
+  const CrudPage(this.id, {this.title, this.itemTitle, this.group, this.defaultSort, this.lookupText, this.readOnly = false, this.delete = DeleteMode.hard});
 
   /// Page id: the name in the menu, and the API path when the app uses an Attritect API.
   final String id;
@@ -29,6 +32,27 @@ class CrudPage {
 
   /// The list is shown, but rows can't be added, changed or deleted.
   final bool readOnly;
+
+  /// Whether deleted rows are kept (sources on the phone; a server decides this itself).
+  final DeleteMode delete;
+}
+
+/// A button in the menu of each row: `@RowAction('pay', label: 'Mark as paid', enabledBy: 'canPay')`.
+///
+/// What it does is `CrudApp(actions: {'orders.pay': (context, row) => ...})`, or a link in [navigate].
+class RowAction {
+  const RowAction(this.id, {this.label, this.navigate, this.enabledBy});
+
+  final String id;
+
+  /// Default: from the id.
+  final String? label;
+
+  /// A link with values of the row: `/orders?f.customerId={id}` opens a page of this app. Other links go to `CrudApp(onLink: ...)`.
+  final String? navigate;
+
+  /// A `bool` property or getter of the class. The button only shows on rows where it is true.
+  final String? enabledBy;
 }
 
 /// The key. A property named `id` is the key when nothing is marked.

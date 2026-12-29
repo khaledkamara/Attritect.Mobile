@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/api_source.dart';
+import '../data/crud_source.dart';
 import '../schema/page_schema.dart';
 import 'crud_confirm.dart';
 import 'crud_deleted.dart';
@@ -16,7 +17,7 @@ import 'crud_search_sheet.dart';
 
 /// One page: its rows, with search, sort, add, edit, delete and child pages. Needs a `CrudScope` above it.
 class CrudPageView extends StatefulWidget {
-  const CrudPageView(this.page, {super.key, this.title, this.fixed = const {}});
+  const CrudPageView(this.page, {super.key, this.title, this.fixed = const {}, this.filters = const {}});
 
   /// The page id: the first argument of `@CrudPage`.
   final String page;
@@ -26,6 +27,9 @@ class CrudPageView extends StatefulWidget {
 
   /// Filters that can't be changed, which new rows get too: the parent of a child page.
   final Map<String, String> fixed;
+
+  /// The search it opens with, which people can change.
+  final Map<String, String> filters;
 
   @override
   State<CrudPageView> createState() => _CrudPageViewState();
@@ -40,7 +44,9 @@ class _CrudPageViewState extends State<CrudPageView> {
     final scope = CrudScope.of(context);
     if (_list?.source == scope.source) return;
     _list?.dispose();
-    _list = CrudListController(scope.source, widget.page, fixed: widget.fixed, pageSize: scope.pageSize)..open();
+    _list = CrudListController(scope.source, widget.page, fixed: widget.fixed, pageSize: scope.pageSize)
+      ..filters = {...widget.filters}
+      ..open();
   }
 
   @override
@@ -72,9 +78,9 @@ class _CrudPageViewState extends State<CrudPageView> {
     if (changed == true && mounted) await _list!.refresh();
   }
 
-  Future<void> _export(ApiSource api, String format) async {
+  Future<void> _export(CrudSource source, String format) async {
     final files = CrudScope.of(context).files!;
-    final result = await api.exportFile(widget.page, format, _list!.query);
+    final result = await source.exportFile(widget.page, format, _list!.query);
     if (result.ok) {
       await files.save(result.value!);
     } else if (mounted) {
@@ -82,17 +88,17 @@ class _CrudPageViewState extends State<CrudPageView> {
     }
   }
 
-  /// What a server offers next to the rows: deleted rows, history and files.
-  List<PopupMenuEntry<VoidCallback>> _more(ApiSource api, PageSchema schema) {
-    final t = api.text, allowed = schema.permissions;
+  /// What a source offers next to the rows: deleted rows, history and files.
+  List<PopupMenuEntry<VoidCallback>> _more(CrudSource source, PageSchema schema) {
+    final t = source.text, allowed = schema.permissions;
     PopupMenuItem<VoidCallback> item(String text, VoidCallback run) => PopupMenuItem(value: run, child: Text(text));
     return [
       if (allowed.restore || allowed.purge)
         item(t('Deleted items'), () => _open(CrudDeleted(schema: schema, fixed: widget.fixed)))
-      else if (api.history && allowed.create)
+      else if (source.history && allowed.create)
         item(t('Deleted items'), () => _open(CrudHistory(schema: schema))),
-      if (api.importExport && CrudScope.of(context).files != null) ...[
-        for (final (format, name) in const [('xlsx', 'Excel'), ('csv', 'CSV')]) item('${t('Export')}: ${t(name)}', () => _export(api, format)),
+      if (source.fileFormats.isNotEmpty && CrudScope.of(context).files != null) ...[
+        for (final format in source.fileFormats) item('${t('Export')}: ${t(format == 'csv' ? 'CSV' : 'Excel')}', () => _export(source, format)),
         if (allowed.create) item(t('Import'), () => _open(CrudImport(schema: schema, fixed: widget.fixed))),
       ],
     ];
@@ -111,8 +117,7 @@ class _CrudPageViewState extends State<CrudPageView> {
     final schema = list.schema;
     final t = list.source.text;
     final sortable = schema?.columns.where((c) => c.sortable).toList() ?? const [];
-    final source = list.source;
-    final more = source is ApiSource && schema != null ? _more(source, schema) : const <PopupMenuEntry<VoidCallback>>[];
+    final more = schema != null ? _more(list.source, schema) : const <PopupMenuEntry<VoidCallback>>[];
     return Scaffold(
       appBar: AppBar(
         title: Text(schema?.title ?? widget.title ?? ''),
@@ -193,22 +198,45 @@ class _CrudPageViewState extends State<CrudPageView> {
     return const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()));
   }
 
+  /// The page's own `@RowAction`s. One without a handler or a link that can open isn't shown.
+  List<(String, VoidCallback)> _actions(CrudListController list, CrudRow row) {
+    final schema = list.schema!, scope = CrudScope.of(context), id = list.idOf(row);
+    final result = <(String, VoidCallback)>[];
+    for (final action in schema.rowActions.where((a) => a.isCustom && a.enabledFor(row, list.source.find(schema.page)))) {
+      final label = action.label ?? action.id;
+      if (list.source is ApiSource && schema.page == 'crud-roles' && action.id == 'permissions') {
+        result.add((label, () => _open(CrudPermissions(role: id, title: '${row['name'] ?? id}'))));
+      } else if (scope.actions['${schema.page}.${action.id}'] case final run?) {
+        result.add((label, () async {
+          if (await run(context, {...row}) && mounted) await list.reloadRow(id);
+        }));
+      } else if (action.link(row) case final link?) {
+        final path = link.pathSegments.where((s) => s.isNotEmpty).toList();
+        if (!link.hasScheme && !link.hasAuthority && path.length == 1) {
+          final filters = {for (final e in link.queryParameters.entries) if (e.key.startsWith('f.')) e.key.substring(2): e.value};
+          result.add((label, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CrudPageView(path.single, title: label, filters: filters)))));
+        } else if (scope.onLink case final open?) {
+          result.add((label, () => open(context, link)));
+        }
+      }
+    }
+    return result;
+  }
+
   Widget _row(BuildContext context, CrudListController list, CrudRow row) {
     final schema = list.schema!;
     final id = list.idOf(row);
-    bool can(String action, bool allowed) => allowed && schema.rowActions.any((a) => a.id == action && a.enabledFor(row));
+    bool can(String action, bool allowed) => allowed && schema.rowActions.any((a) => a.id == action && a.enabledFor(row, list.source.find(schema.page)));
     final canDelete = can('delete', schema.permissions.delete);
-    final source = list.source;
     final tile = CrudRowTile(
       schema: schema,
       row: row,
       onEdit: can('edit', schema.permissions.update) ? () => _edit(id) : null,
       onDelete: canDelete ? () => _confirmDelete(id) : null,
-      more: {
-        if (source is ApiSource && source.history) 'History': () => _open(CrudHistory(schema: schema, id: id)),
-        if (source is ApiSource && schema.page == 'crud-roles')
-          'Permissions': () => _open(CrudPermissions(role: id, title: '${row['name'] ?? id}')),
-      },
+      more: [
+        ..._actions(list, row),
+        if (list.source.history) (list.source.text('History'), () => _open(CrudHistory(schema: schema, id: id))),
+      ],
       onChild: (child) => Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => CrudPageView(child.page, title: child.title, fixed: {child.field: id}),
       )),

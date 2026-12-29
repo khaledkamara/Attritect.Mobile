@@ -11,6 +11,12 @@ typedef FieldBuilder = Widget Function(BuildContext context, FieldSchema field, 
 /// Replaces what a page's row shows: `{'customers': (context, schema, row) => CustomerTile(row)}`.
 typedef RowBuilder = Widget Function(BuildContext context, PageSchema schema, CrudRow row);
 
+/// What a `@RowAction` does. True when it changed the row, so the list shows it again.
+typedef RowActionHandler = Future<bool> Function(BuildContext context, CrudRow row);
+
+/// Opens a link of a `@RowAction` that isn't a page of this app, such as `https://...`.
+typedef LinkOpener = void Function(BuildContext context, Uri link);
+
 /// What every page reads: where rows come from and how they look. `CrudApp` adds one; add your own to use
 /// `CrudPageView` inside an existing app.
 class CrudScope extends InheritedWidget {
@@ -20,6 +26,8 @@ class CrudScope extends InheritedWidget {
     this.pageSize = 25,
     this.fields = const {},
     this.rows = const {},
+    this.actions = const {},
+    this.onLink,
     this.toZone,
     this.files,
     required super.child,
@@ -34,6 +42,10 @@ class CrudScope extends InheritedWidget {
   /// Your own rows, by page.
   final Map<String, RowBuilder> rows;
 
+  /// What row actions do, by `page.action`.
+  final Map<String, RowActionHandler> actions;
+  final LinkOpener? onLink;
+
   /// The zone to show UTC times in. Default: the phone's.
   final ToZone? toZone;
 
@@ -43,5 +55,5 @@ class CrudScope extends InheritedWidget {
   static CrudScope of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<CrudScope>()!;
 
   @override
-  bool updateShouldNotify(CrudScope old) => source != old.source || rows != old.rows || fields != old.fields || toZone != old.toZone;
+  bool updateShouldNotify(CrudScope old) => source != old.source || rows != old.rows || actions != old.actions || fields != old.fields || toZone != old.toZone;
 }

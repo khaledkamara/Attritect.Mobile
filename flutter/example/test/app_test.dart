@@ -146,4 +146,77 @@ void main() {
     await expectLater(tester, meetsGuideline(textContrastGuideline));
     handle.dispose();
   });
+
+  testWidgets('row actions: one with code, one that opens a page', (tester) async {
+    Uri? opened;
+    await tester.pumpWidget(CrudApp(title: 'Shop', source: sampleData(), actions: const {'orders.pay': pay}, onLink: (_, link) => opened = link));
+    await tester.pumpAndSettle();
+    Future<void> menu(Finder row, String item) async {
+      await tap(tester, find.descendant(of: row, matching: find.byTooltip('More')));
+      await tap(tester, find.text(item).last);
+    }
+
+    await tap(tester, find.text('Categories'));
+    await menu(find.widgetWithText(ListTile, 'Games'), 'Products');
+    expect(find.text('Product 1'), findsOneWidget);
+    expect(find.text('Product 11'), findsNothing, reason: 'another category');
+    await tap(tester, find.byTooltip('Search'));
+    expect(find.text('Games'), findsWidgets, reason: 'the filter is shown by its name');
+    await tap(tester, find.text('Clear'));
+    expect(find.text('Product 11'), findsOneWidget);
+    await tap(tester, find.byTooltip('Back'));
+    await tap(tester, find.byTooltip('Back'));
+
+    await tap(tester, find.text('Customers'));
+    await menu(find.widgetWithText(ListTile, 'Customer 0001'), 'Orders');
+    final open = find.byWidgetPredicate((w) => w is ListTile && w.subtitle is Text && ((w.subtitle! as Text).data ?? '').contains('Open'));
+    final before = tester.widgetList(open).length;
+    await menu(open.first, 'Mark as paid');
+    expect(tester.widgetList(open).length, before - 1);
+    final paid = find.byWidgetPredicate((w) => w is ListTile && w.subtitle is Text && ((w.subtitle! as Text).data ?? '').contains('Paid'));
+    await tap(tester, find.descendant(of: paid.first, matching: find.byTooltip('More')));
+    expect(find.text('Mark as paid'), findsNothing);
+    expect(opened, isNull);
+  });
+
+  testWidgets('without a server: deleted rows, history and a file', (tester) async {
+    final files = _Files();
+    await tester.pumpWidget(CrudApp(title: 'Shop', source: sampleData(), files: files));
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Products'));
+    Future<void> pageMenu(String item) async {
+      await tap(tester, find.descendant(of: find.byType(AppBar), matching: find.byTooltip('More')));
+      await tap(tester, find.text(item));
+    }
+
+    final row = find.widgetWithText(ListTile, 'Product 1');
+    await tap(tester, find.descendant(of: row, matching: find.byTooltip('More')));
+    await tap(tester, find.text('Delete'));
+    await tap(tester, find.widgetWithText(FilledButton, 'Delete'));
+    expect(row, findsNothing);
+    await pageMenu('Deleted items');
+    await tap(tester, find.byTooltip('Restore'));
+    await tap(tester, find.widgetWithText(FilledButton, 'Restore'));
+    await tap(tester, find.byTooltip('Back'));
+    await tap(tester, find.descendant(of: row, matching: find.byTooltip('More')));
+    await tap(tester, find.text('History'));
+    expect(find.text('Restored'), findsOneWidget);
+    expect(find.text('Deleted'), findsOneWidget);
+    await tap(tester, find.byTooltip('Back'));
+    await pageMenu('Export: CSV');
+    expect(files.saved!.name, startsWith('Products-'));
+    await pageMenu('Import');
+    expect(find.text('Excel'), findsNothing);
+  });
+}
+
+class _Files implements CrudFiles {
+  CrudFile? saved;
+  @override
+  Future<CrudFile?> pick() async => null;
+  @override
+  Future<bool> save(CrudFile file) async {
+    saved = file;
+    return true;
+  }
 }

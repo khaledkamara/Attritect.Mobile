@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../data/api_source.dart';
 import '../data/crud_source.dart';
 import '../format/crud_format.dart';
 import '../schema/page_schema.dart';
@@ -24,12 +23,12 @@ class _CrudDeletedState extends State<CrudDeleted> {
   CrudListController? _list;
   bool _changed = false;
 
-  ApiSource get _api => CrudScope.of(context).source as ApiSource;
+  CrudSource get _source => CrudScope.of(context).source;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final api = _api;
+    final api = _source;
     _list ??= CrudListController(api, widget.schema.page, fixed: widget.fixed, fetch: api.deleted, remove: api.purge)..open();
   }
 
@@ -40,7 +39,7 @@ class _CrudDeletedState extends State<CrudDeleted> {
   }
 
   Future<void> _run(String id, String question, String yes, Future<CrudResult<void>> Function() action) async {
-    final t = _api.text;
+    final t = _source.text;
     if (!await confirm(context, t(question), yes: t(yes), no: t('Cancel'))) return;
     final result = await action();
     if (result.ok) _changed = true;
@@ -49,7 +48,7 @@ class _CrudDeletedState extends State<CrudDeleted> {
 
   @override
   Widget build(BuildContext context) {
-    final t = _api.text, schema = widget.schema, allowed = schema.permissions;
+    final t = _source.text, schema = widget.schema, allowed = schema.permissions;
     final toZone = CrudScope.of(context).toZone;
     return PopScope<bool>(
       canPop: false,
@@ -63,7 +62,7 @@ class _CrudDeletedState extends State<CrudDeleted> {
           builder: (context, _) {
             final list = _list!;
             if (list.rows.isEmpty) {
-              if (list.failure case final failure?) return CrudMessage.failure(failure, _api, list.open);
+              if (list.failure case final failure?) return CrudMessage.failure(failure, _source, list.open);
               return list.schema == null || list.loading
                   ? const Center(child: CircularProgressIndicator())
                   : CrudMessage(t('No deleted items.'));
@@ -89,7 +88,7 @@ class _CrudDeletedState extends State<CrudDeleted> {
                         IconButton(
                           icon: const Icon(Icons.restore),
                           tooltip: t('Restore'),
-                          onPressed: () => _run(id, 'Restore row?', 'Restore', () => list.take(id, _api.restoreDeleted)),
+                          onPressed: () => _run(id, 'Restore row?', 'Restore', () => list.take(id, _source.restoreDeleted)),
                         ),
                       if (allowed.purge)
                         IconButton(

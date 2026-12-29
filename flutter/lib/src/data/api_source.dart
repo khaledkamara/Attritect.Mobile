@@ -49,10 +49,14 @@ class ApiSource extends CrudSource {
   final CrudCache? cache;
 
   /// Shows who changed what (needs the Audit packages on the server).
+  @override
   final bool history;
 
   /// Offers Excel and CSV files (needs the ImportExport packages on the server, and `CrudApp(files: ...)`).
   final bool importExport;
+
+  @override
+  List<String> get fileFormats => importExport ? const ['xlsx', 'csv'] : const [];
 
   static const timeout = Duration(seconds: 30);
 
@@ -93,31 +97,32 @@ class ApiSource extends CrudSource {
     return send('GET', '${_esc(page)}/lookup?take=$take$filter', (json) => [for (final item in json as List) LookupItem.fromJson(item as Json)]);
   }
 
-  /// Soft-deleted rows, with the filters and sort of the list.
+  @override
   Future<CrudResult<CrudRows>> deleted(String page, CrudQuery query) => send('GET', '${_esc(page)}/deleted${_query(query)}', _rows);
 
+  @override
   Future<CrudResult<void>> restoreDeleted(String page, String id) => send('POST', '${_esc(page)}/deleted/${_esc(id)}/restore', (_) {}, const {});
 
-  /// Removes a soft-deleted row for good.
+  @override
   Future<CrudResult<void>> purge(String page, String id) => send('DELETE', '${_esc(page)}/deleted/${_esc(id)}', (_) {});
 
-  /// The changes of one row, newest first, or the rows deleted lately without an [id].
+  @override
   Future<CrudResult<List<CrudRow>>> changes(String page, [String? id]) =>
       send('GET', '${_esc(page)}/${id == null ? 'history/recent?action=delete' : '${_esc(id)}/history'}', (json) => (json as List).cast<CrudRow>());
 
-  /// Gives a row the values it had after one change.
+  @override
   Future<CrudResult<void>> restoreChange(String page, String id, Object change) =>
       send('POST', '${_esc(page)}/${_esc(id)}/history/${_esc('$change')}/restore', (_) {}, const {});
 
-  /// The rows of a list as a file. [format] is `xlsx` or `csv`.
+  @override
   Future<CrudResult<CrudFile>> exportFile(String page, String format, CrudQuery query) =>
       _download('${_esc(page)}/export/$format${_query(query)}', '$page.$format');
 
-  /// An empty file with the page's columns. [children] adds a sheet for each child page.
+  @override
   Future<CrudResult<CrudFile>> importTemplate(String page, String format, {bool children = false}) =>
       _download('${_esc(page)}/import/template/$format${children ? '?children=true' : ''}', '$page.$format');
 
-  /// Checks a file ([dryRun]) or adds its rows. [validRows] skips rows with problems; [match] updates rows with the same value.
+  @override
   Future<CrudResult<CrudRow>> importFile(
     String page,
     CrudFile file, {

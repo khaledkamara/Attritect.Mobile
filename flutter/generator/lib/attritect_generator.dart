@@ -91,7 +91,16 @@ class _Model {
   _Model(this.path, this.lines, ClassDeclaration node)
       : name = node.namePart.typeName.lexeme,
         offset = node.offset,
-        page = _attribute(node.metadata, 'CrudPage')! {
+        page = _attribute(node.metadata, 'CrudPage')!,
+        actions = [...node.metadata.where((a) => a.name.name.split('.').last == 'RowAction')],
+        bools = {
+          for (final member in node.body.members)
+            if (member is MethodDeclaration && member.isGetter && !member.isStatic && (member.returnType?.toSource() ?? 'bool') == 'bool')
+              member.name.lexeme
+            else if (member is FieldDeclaration && !member.isStatic)
+              for (final v in member.fields.variables)
+                if ((member.fields.type?.toSource() ?? _inferred(v)) == 'bool') v.name.lexeme,
+        } {
     id = _string(_positional(page, 0)) ?? fail('@CrudPage needs an id, such as @CrudPage(\'customers\')');
     properties = [
       for (final member in node.body.members)
@@ -108,6 +117,10 @@ class _Model {
   final int offset;
   final LineInfo lines;
   final Annotation page;
+  final List<Annotation> actions;
+
+  /// Properties and getters that can switch a row action on and off.
+  final Set<String> bools;
   late final String id, key;
   late final List<_Property> properties;
 
@@ -219,6 +232,35 @@ String _page(_Model model, Map<String, _Model> byClass, Map<String, _Enum> enums
         if (_positional(p['Parent'], 0)?.toSource() == model.name)
           "ChildSchema(page: ${_quote(child.id)}, title: ${_quote(child.title)}, field: '${p.name}')",
   ];
+  final flags = <String>{};
+  String? flag(String? name) {
+    if (name != null) flags.add(name);
+    return name == null ? null : "enabledBy: '$name'";
+  }
+
+  final canEdit = flag(model.bools.contains('canEdit') ? 'canEdit' : null), canDelete = flag(model.bools.contains('canDelete') ? 'canDelete' : null);
+  final ids = {'edit', 'delete'};
+  final actions = <String>[
+    "RowActionSchema('edit'${canEdit == null ? '' : ', $canEdit'})",
+    "RowActionSchema('delete'${canDelete == null ? '' : ', $canDelete'})",
+    for (final action in model.actions)
+      () {
+        final id = _string(_positional(action, 0)) ?? model.fail("@RowAction needs an id, such as @RowAction('pay')", action.offset);
+        if (!ids.add(id)) model.fail('@RowAction "$id" is already used on ${model.name}', action.offset);
+        final navigate = _string(_named(action, 'navigate')), by = _string(_named(action, 'enabledBy'));
+        if (by != null && !model.bools.contains(by)) model.fail('enabledBy "$by" is not a bool property or getter of ${model.name}', action.offset);
+        for (final m in RegExp(r'\{(\w+)\}').allMatches(navigate ?? '')) {
+          if (!model.properties.any((p) => p.name == m[1])) model.fail('navigate: "${m[1]}" is not a property of ${model.name}', action.offset);
+        }
+        return [
+          'RowActionSchema(${_quote(id)}',
+          'label: ${_quote(_string(_named(action, 'label')) ?? _words(id))}',
+          if (navigate != null) 'navigate: ${_quote(navigate)}',
+          ?flag(by),
+        ].join(', ') + ')';
+      }(),
+  ];
+  final soft = _named(model.page, 'delete')?.toSource().endsWith('.soft') ?? false;
   final group = _string(_named(model.page, 'group'));
   final readOnly = _named(model.page, 'readOnly')?.toSource() == 'true';
   String list(String name, List<String> items) => items.isEmpty ? '' : '    $name: [\n${items.map((i) => '      $i,\n').join()}    ],\n';
@@ -228,14 +270,14 @@ final ${model.variable} = CrudPageDef<${model.name}>(
   schema: PageSchema(
     page: ${_quote(model.id)}, title: ${_quote(model.title)}, itemTitle: ${_quote(_string(_named(model.page, 'itemTitle')) ?? _words(model.name))}, key: '${model.key}',
     lookupText: '${model.lookupText}', sort: SortSchema('${sort?.first ?? model.key}'${sort?.last == 'desc' ? ', descending: true' : ''}),
-${group == null ? '' : '    group: ${_quote(group)},\n'}${readOnly ? '    permissions: const PermissionsSchema.readOnly(),\n' : ''}${parentPage == null ? '' : "    parentPage: ${_quote(parentPage)}, parentField: '$parentField',\n"}${list('columns', columns)}${list('search', search)}${list('fields', fields)}${list('children', children)}  ),
+${group == null ? '' : '    group: ${_quote(group)},\n'}${readOnly ? '    permissions: const PermissionsSchema.readOnly(),\n' : soft ? '    permissions: const PermissionsSchema(restore: true, purge: true),\n' : ''}${parentPage == null ? '' : "    parentPage: ${_quote(parentPage)}, parentField: '$parentField',\n"}${list('columns', columns)}${list('search', search)}${list('fields', fields)}${list('children', children)}${model.actions.isEmpty && flags.isEmpty ? '' : list('rowActions', actions)}  ),
   fromRow: (r) {
     final item = ${model.name}();
 ${read.join()}    return item;
   },
   toRow: _${model.variable}ToRow,
   newRow: () => _${model.variable}ToRow(${model.name}()),
-);
+${flags.isEmpty ? '' : '  flags: {${flags.map((f) => "'$f': (i) => i.$f").join(', ')}},\n'});
 
 CrudRow _${model.variable}ToRow(${model.name} i) => {
 ${write.join()}};

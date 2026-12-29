@@ -32,6 +32,10 @@ const _mobileTexts = {
     'Restore row?': 'Restore this row?',
     'More': 'More',
     'Sign-in code': 'Code from your authenticator app',
+    'Restore the parent first': 'The row it belongs to is deleted. Restore that one first.',
+    'Already there': 'A row with this ID is already there.',
+    'CSV only': 'Choose a CSV file. In Excel: Save as, CSV UTF-8.',
+    'No matching columns': "None of the columns match this page's fields. Download the template to see them.",
   },
   'ar': {
     'Offline': 'تعذر الاتصال بالخادم. تحقق من الاتصال.',
@@ -44,5 +48,9 @@ const _mobileTexts = {
     'Restore row?': 'استعادة هذا الصف؟',
     'More': 'المزيد',
     'Sign-in code': 'الرمز من تطبيق المصادقة',
+    'Restore the parent first': 'الصف الذي ينتمي إليه محذوف. استعد ذلك الصف أولًا.',
+    'Already there': 'يوجد صف بهذا المعرف بالفعل.',
+    'CSV only': 'اختر ملف CSV. في Excel: حفظ باسم، CSV UTF-8.',
+    'No matching columns': 'لا يوجد عمود يطابق حقول هذه الصفحة. نزّل القالب لرؤيتها.',
   },
 };

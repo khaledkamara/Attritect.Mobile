@@ -26,6 +26,14 @@ class _SearchSheet extends StatefulWidget {
 }
 
 class _SearchSheetState extends State<_SearchSheet> {
+  /// A link to another page is searched with the form's own list of rows, not by typing a number.
+  FieldSchema? _linked(SearchSchema search) {
+    final field = widget.schema.fields.where((f) => f.name == search.name && f.lookupPage != null).firstOrNull;
+    return field == null || search.op != 'eq'
+        ? null
+        : FieldSchema(name: search.name, label: search.label, type: search.type, lookupPage: field.lookupPage, choices: field.choices);
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = CrudScope.of(context).source.text;
@@ -39,7 +47,7 @@ class _SearchSheetState extends State<_SearchSheet> {
             for (final input in search.inputs)
               CrudInput(
                 schema: widget.schema,
-                field: input,
+                field: _linked(search) ?? input,
                 value: widget.values[input.name] ?? '',
                 onChanged: (value) => setState(() => widget.values[input.name] = value),
               ),

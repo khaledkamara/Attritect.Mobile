@@ -18,6 +18,7 @@ void main() => runApp(CrudApp(
       title: 'Shop',
       languages: const ['en', 'ar-SA'],
       files: const DeviceFiles(),
+      actions: const {'orders.pay': pay},
       source: api.isNotEmpty
           ? ApiSource(
               api,
@@ -29,12 +30,18 @@ void main() => runApp(CrudApp(
               importExport: true,
             )
           : store == 'sqlite'
-              ? SqliteSource(pages: crudPages, texts: arabic)
+              ? SqliteSource(pages: crudPages, texts: arabic, history: true)
               : sampleData(),
     ));
 
+/// The button `@RowAction('pay')` of an order. True shows the row again.
+Future<bool> pay(BuildContext context, CrudRow row) async {
+  final result = await CrudScope.of(context).source.save('orders', '${row['id']}', {...row, 'status': OrderStatus.paid.index});
+  return result.ok;
+}
+
 MemorySource sampleData() {
-  final source = MemorySource(pages: crudPages, texts: arabic);
+  final source = MemorySource(pages: crudPages, texts: arabic, history: true);
   addSamples(source);
   return source;
 }
@@ -73,6 +80,6 @@ const arabic = {
     'Products': 'المنتجات', 'Product': 'منتج', 'Categories': 'التصنيفات', 'Category': 'التصنيف',
     'Name': 'الاسم', 'Email': 'البريد الإلكتروني', 'Active': 'نشط', 'Joined': 'تاريخ الانضمام',
     'Placed': 'وقت الطلب', 'Amount': 'المبلغ', 'Status': 'الحالة', 'Price': 'السعر', 'Notes': 'ملاحظات',
-    'Open': 'مفتوح', 'Paid': 'مدفوع', 'Cancelled': 'ملغى',
+    'Open': 'مفتوح', 'Paid': 'مدفوع', 'Cancelled': 'ملغى', 'Mark as paid': 'تحديد كمدفوع',
   },
 };
