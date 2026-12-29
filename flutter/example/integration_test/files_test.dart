@@ -13,6 +13,9 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('a list goes out as a file, and comes back from it', (tester) async {
+    // The tapping from outside turns on Android's accessibility, which would count as a handle this test left open.
+    tester.platformDispatcher.semanticsEnabledTestValue = false;
+    addTearDown(tester.platformDispatcher.clearSemanticsEnabledTestValue);
     final files = _Files();
     await tester.pumpWidget(CrudApp(title: 'Shop', source: sampleData(), files: files));
     await waitFor(tester, find.text('Products'));
