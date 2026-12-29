@@ -24,6 +24,7 @@ String? validateField(FieldSchema field, Object? value, String culture) {
 /// enum's value.
 Object? startValue(FieldSchema field, CrudRow newRow) {
   final value = newRow[field.name];
+  if (field.type == 'boolean' && !field.required) return value == true; // a switch nobody touched is off, not unknown
   return field.type != 'enum' && (value == '' || value == 0 || value == false) ? null : value;
 }
 

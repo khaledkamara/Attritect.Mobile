@@ -3,7 +3,7 @@
 Attributes on a Dart class become a mobile list, form, search and menu, for Flutter. The attributes have the same names as in C#'s
 [Attritect](https://github.com/khaledkamara/Attritect). It works on its own, or with an Attritect API. MIT license.
 
-> Early version (0.1). Tested on a PC and in a browser, not yet on a real phone. Not on pub.dev yet.
+> Early version (0.1). Tested on an Android emulator and an iPhone simulator, not yet on a real phone. Not on pub.dev yet.
 
 ```dart
 @CrudPage('products', group: 'Stock')
@@ -66,6 +66,12 @@ See it first: in `example`, run `flutter run`. It needs no server.
 
 `SqliteSource` makes its tables from the classes. A new property adds its column when the app starts, and old rows get the value the class starts with (dates stay empty). Renaming a property makes a new, empty column; the old values stay in the file. Letter case is ignored in searches for English letters only. Rows are not encrypted.
 
+Both can also keep what was there before:
+
+- `@CrudPage('products', delete: DeleteMode.soft)`: deleted rows go to "Deleted items", with their child rows. People can restore them or delete them for good.
+- `SqliteSource(pages: crudPages, history: true)`: every change is kept and can be taken back. The file grows with each change.
+- `CrudApp(files: DeviceFiles())`: export to CSV and import from it, with a check first. Excel files need a server.
+
 ## With a server
 
 ```dart
@@ -88,16 +94,43 @@ void main() => runApp(CrudApp(
 - `history` needs the Audit packages on the server, `importExport` the ImportExport packages. Deleted rows appear by themselves on soft-delete pages, and "Permissions" on the Roles page.
 - `DeviceFiles`, `SecureTokenStore` and `DeviceCache` are in `attritect_mobile_device` (folder `device`). Android: set `android:allowBackup="false"` in the manifest.
 
-Try the example with your own API: `flutter run --dart-define=API=http://10.0.2.2:5199` (`10.0.2.2` is your PC, seen from the Android emulator).
+Try it with a real server: `dotnet run --project example/server --urls http://localhost:5199`, then in `example` `flutter run --dart-define=API=http://10.0.2.2:5199` (`10.0.2.2` is your PC, seen from the Android emulator).
 
 ## Attributes
 
-- Class: `@CrudPage(id, title, itemTitle, group, defaultSort, lookupText, readOnly)`
+- Class: `@CrudPage(id, title, itemTitle, group, defaultSort, lookupText, readOnly, delete)`, `@RowAction(id, label, navigate, enabledBy)`
 - Show: `@Grid(title, sortable, format)`, `@Field(label, type, placeholder)`, `@Search(Op)`
 - Link: `@Lookup(Page)`, `@Parent(Page)`
 - Rules: `@Required()`, `@MinLength(n)`, `@MaxLength(n)`, `@SafeText(n)`, `@Range(min, max)`, `@Pattern(regex)`, `@Email()`, `@Unique()`
 
 Property types: `String`, `int`, `double`, `num`, `bool`, `DateTime` and enums. Give each a starting value or make it nullable.
+
+## Row action buttons
+
+A button in the menu of each row, with the same attribute as in C#:
+
+```dart
+@CrudPage('orders')
+@RowAction('pay', label: 'Mark as paid', enabledBy: 'canPay')
+class Order {
+  // ...
+  bool get canPay => status == OrderStatus.open; // the button shows on these rows
+}
+
+CrudApp(
+  actions: {
+    'orders.pay': (context, row) async {
+      // your code; true shows the row again
+      return true;
+    },
+  },
+)
+```
+
+- With `navigate: '/products?f.categoryId={id}'` instead of code, it opens that page with that search.
+- Other links, such as `https://...`, go to `CrudApp(onLink: (context, link) => ...)`.
+- Buttons declared on the server work the same. One with neither code nor a link that can open isn't shown.
+- A `bool get canEdit` or `canDelete` on the class switches those buttons per row.
 
 ## Change one thing
 
@@ -112,4 +145,4 @@ Property types: `String`, `int`, `double`, `num`, `bool`, `DateTime` and enums. 
 
 ## Not here yet
 
-Offline editing of a server's rows. Deleted rows, history and files with `MemorySource` and `SqliteSource`. Buttons for your own `[RowAction]`s.
+Offline editing of a server's rows. Excel files without a server.

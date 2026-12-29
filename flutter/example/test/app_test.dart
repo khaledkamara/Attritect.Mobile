@@ -1,4 +1,5 @@
 import 'package:attritect_mobile/attritect_mobile.dart';
+import 'package:attritect_mobile/src/data/validation.dart';
 import 'package:attritect_mobile_example/crud_pages.g.dart';
 import 'package:attritect_mobile_example/main.dart';
 import 'package:attritect_mobile_sqlite/attritect_mobile_sqlite.dart';
@@ -145,6 +146,12 @@ void main() {
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     await expectLater(tester, meetsGuideline(textContrastGuideline));
     handle.dispose();
+  });
+
+  test('a switch nobody touched is saved as off', () {
+    const field = FieldSchema(name: 'closed', label: 'Closed', type: 'boolean');
+    expect(startValue(field, const {}), isFalse);
+    expect(startValue(field, const {'closed': true}), isTrue);
   });
 
   testWidgets('row actions: one with code, one that opens a page', (tester) async {

@@ -13,11 +13,18 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('a list goes out as a file, and comes back from it', (tester) async {
-    await tester.pumpWidget(CrudApp(title: 'Shop', source: sampleData(), files: const DeviceFiles()));
+    final files = _Files();
+    await tester.pumpWidget(CrudApp(title: 'Shop', source: sampleData(), files: files));
     await waitFor(tester, find.text('Products'));
     await tap(tester, find.text('Products'));
     await waitFor(tester, find.text('Product 1'));
     await menu(tester, 'Export: CSV');
+    final end = DateTime.now().add(const Duration(seconds: 120));
+    while (files.saved == null && DateTime.now().isBefore(end)) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(files.saved, isTrue, reason: 'saved with Android\'s own screen');
+    await tester.pumpAndSettle();
     await menu(tester, 'Import');
     await tap(tester, find.byIcon(Icons.attach_file));
     await waitFor(tester, find.textContaining(RegExp(r'^Products.*\.csv$')), seconds: 120);
@@ -26,4 +33,13 @@ void main() {
     await tap(tester, find.widgetWithText(FilledButton, 'Import'));
     await waitFor(tester, find.textContaining('✓ Imported'));
   }, skip: !const bool.fromEnvironment('FILES'), timeout: const Timeout(Duration(minutes: 5)));
+}
+
+/// The phone's own screens, and whether saving has ended.
+class _Files implements CrudFiles {
+  bool? saved;
+  @override
+  Future<CrudFile?> pick() => const DeviceFiles().pick();
+  @override
+  Future<bool> save(CrudFile file) async => saved = await const DeviceFiles().save(file);
 }
