@@ -20,6 +20,7 @@ export interface DockItem {
   template: `
     <nav [attr.aria-label]="label()">
       <svg class="shape" width="2400" height="200" viewBox="0 0 2400 200" aria-hidden="true">
+        <path class="floor" d="M1130 14H1270V200H1130Z" />
         <path d="M0 14H1140C1154 14 1157 22 1161 32C1168 49 1182 58 1200 58C1218 58 1232 49 1239 32C1243 22 1246 14 1260 14H2400V200H0Z" />
       </svg>
       @for (side of sides(); track $index) {
@@ -44,6 +45,7 @@ export interface DockItem {
     svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
     .shape { position: absolute; inset-block-start: 0; left: calc(50% - 1200px); filter: drop-shadow(0 -2px 7px rgb(13 74 77 / 0.16)); }
     .shape path { fill: var(--dock-bg, #fff); stroke: var(--dock-line, #cfdfdc); stroke-width: 1; pointer-events: auto; }
+    .shape .floor { stroke: none; }
     .side { position: relative; flex: 1 1 0; display: flex; }
     a { position: relative; pointer-events: auto; color: var(--dock-ink, #47615f); text-decoration: none; display: grid; justify-items: center; align-content: end; gap: 1px; padding-block-end: 9px; font-size: 0.8rem; line-height: 1.5; -webkit-tap-highlight-color: transparent; }
     .side a { flex: 1 1 0; } a svg { inline-size: 23px; block-size: 23px; } a.on { color: var(--dock-on, #00746e); font-weight: 600; }
