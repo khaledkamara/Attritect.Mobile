@@ -92,7 +92,7 @@ void main() => runApp(CrudApp(
 - **People sign in once.** On the server, add the C# package `Attritect.SignIn` (`AddCrudSignIn`, `MapCrudSignIn`; it comes with the next Attritect release). The app then gets a new access token by itself. No connection never signs anyone out; a new password, a disabled user or a stolen token does. For another endpoint: `CrudAuth(loginUrl, refreshUrl, tokenPath)`.
 - `cache` keeps the menu and page descriptions, so pages open at once. Changes on the server show at the next opening. Rows are never kept, and signing out empties it.
 - `history` needs the Audit packages on the server, `importExport` the ImportExport packages. Deleted rows appear by themselves on soft-delete pages, and "Permissions" on the Roles page.
-- `DeviceFiles`, `SecureTokenStore` and `DeviceCache` are in `attritect_mobile_device` (folder `device`). Android: set `android:allowBackup="false"` in the manifest.
+- `DeviceFiles`, `SecureTokenStore` and `DeviceCache` are in `attritect_mobile_device` (folder `device`). Android: set `android:allowBackup="false"` in the manifest. iPhone: the app needs iOS 14 or newer (`IPHONEOS_DEPLOYMENT_TARGET = 14.0`).
 
 Try it with a real server: `dotnet run --project example/server --urls http://localhost:5199`, then in `example` `flutter run --dart-define=API=http://10.0.2.2:5199` (`10.0.2.2` is your PC, seen from the Android emulator).
 
