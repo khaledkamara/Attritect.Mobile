@@ -136,3 +136,7 @@ cd angular && npm ci && npm test && npm run pack
 ```bash
 cd server && dotnet run --project tests/Mobile.AspNetCore.Tests && dotnet pack -c Release -o ../artifacts
 ```
+
+## License
+
+MIT. `voice/` also contains whisper.cpp and ggml, compiled: see `voice/NOTICE.txt`.

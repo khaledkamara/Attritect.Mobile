@@ -2,7 +2,7 @@
   "name": "@attritect/pro-mobile-voice",
   "version": "0.1.0",
   "description": "Turns speech into words on the phone itself, with a Whisper model that the app brings.",
-  "license": "SEE LICENSE IN LICENSE.txt",
+  "license": "MIT",
   "type": "module",
   "main": "src/index.js",
   "types": "src/index.d.ts",

@@ -24,9 +24,7 @@
     <Authors>$(EngineName) contributors</Authors>
     <PackageTags>attritect;mobile;capacitor</PackageTags>
     <Product>$(EngineName) Pro</Product>
-    <!-- Commercial, closed source (design §14). The EULA text is a placeholder until the commercial release. -->
-    <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
-    <PackageRequireLicenseAcceptance>true</PackageRequireLicenseAcceptance>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 
