@@ -1,0 +1,13 @@
+{
+  "name": "@attritect/pro-mobile-voice",
+  "version": "0.1.0",
+  "description": "Turns speech into words on the phone itself, with a Whisper model that the app brings.",
+  "license": "SEE LICENSE IN LICENSE.txt",
+  "type": "module",
+  "main": "src/index.js",
+  "types": "src/index.d.ts",
+  "sideEffects": false,
+  "files": ["src", "android", "LICENSE.txt", "NOTICE.txt", "README.md"],
+  "peerDependencies": { "@capacitor/core": "^9.0.0" },
+  "capacitor": { "android": { "src": "android" } }
+}

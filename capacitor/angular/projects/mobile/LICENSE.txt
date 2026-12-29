@@ -1,0 +1,7 @@
+Attritect Pro
+
+Proprietary software. All rights reserved.
+
+These packages are not open source. They are licensed under a commercial license agreement, whose
+terms will be published with the first commercial release. Until then, no license is granted for use,
+copying, modification or distribution outside the author's own projects.

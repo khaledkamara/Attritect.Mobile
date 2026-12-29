@@ -1,0 +1,37 @@
+{
+  "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
+  "version": 1,
+  "cli": {
+    "packageManager": "npm",
+    "analytics": false
+  },
+  "newProjectRoot": "projects",
+  "projects": {
+    "mobile": {
+      "projectType": "library",
+      "root": "projects/mobile",
+      "sourceRoot": "projects/mobile",
+      "prefix": "app",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:library",
+          "options": {
+            "tsConfig": "projects/mobile/tsconfig.lib.json"
+          },
+          "configurations": {
+            "production": {},
+            "development": { "compilationMode": "full", "declarationMap": true }
+          },
+          "defaultConfiguration": "production"
+        },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "tsConfig": "projects/mobile/tsconfig.spec.json",
+            "setupFiles": ["projects/mobile/testing/fake-phone.js"]
+          }
+        }
+      }
+    }
+  }
+}

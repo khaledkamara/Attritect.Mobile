@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <Description>Says on a [CrudPage] class how its rows look on a phone. No web framework in it, so page models can use it.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Attritect.Core" />
+  </ItemGroup>
+
+</Project>
