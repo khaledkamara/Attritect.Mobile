@@ -1,6 +1,6 @@
 # Attritect.Pro.Mobile
 
-Private. What every Attritect phone app needs, so an app repository holds only its own screens. The apps are the Angular web apps,
+What every Attritect phone app needs, so an app repository holds only its own screens. The apps are the Angular web apps,
 wrapped with [Capacitor](https://capacitorjs.com) for Android and iOS.
 
 | Folder | What |
@@ -122,7 +122,8 @@ import { forgetLists } from '@attritect/pro-mobile-angular/shelf';     // when s
   keeps nothing.
 
 Not on the phone: importing files, choosing columns, and deleting several rows at once.
-`angular/packages-local` holds the build of `@attritect/pro-ui-angular` that the tests use.
+The tests need a build of `@attritect/pro-ui-angular`, which is not in this repository: put it at
+`angular/packages-local/attritect-pro-ui-angular-0.0.1.tgz` before `npm ci`.
 
 ## Build and test
 

@@ -8,3 +8,4 @@ obj/
 artifacts/
 .DS_Store
 voice/.build/
+angular/packages-local/*.tgz

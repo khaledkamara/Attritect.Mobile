@@ -6,6 +6,7 @@ They work on their own, or with an Attritect API. MIT license.
 | Folder | For | State |
 |---|---|---|
 | [flutter](flutter) | Flutter (Dart) | Early version (0.1) |
+| [capacitor](capacitor) | Angular apps in Capacitor, with a .NET server | Early version (0.7). Its own license, not MIT: see the LICENSE.txt files in it |
 
 ```dart
 @CrudPage('products', group: 'Stock')
