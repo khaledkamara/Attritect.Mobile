@@ -142,6 +142,15 @@ class CrudAuth extends ChangeNotifier {
     return 401;
   }
 
+  /// Takes tokens that another call of the app's own server gave, such as a switch of academy or role that answers a new
+  /// pair, or a sign-in by a phone code. The answer must have the same shape as the sign-in's. Answers false when it
+  /// doesn't, and nothing changes.
+  Future<bool> useTokens(Object? json) async {
+    if (!enabled || !await _take(json)) return false;
+    notifyListeners();
+    return true;
+  }
+
   /// Uses and saves new tokens.
   Future<bool> _take(Object? json) async {
     final path = tokenPath.split('.');
