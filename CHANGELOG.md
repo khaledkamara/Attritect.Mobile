@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0 (`@attritect/pro-mobile-angular`)
+
+- `@attritect/pro-mobile-angular/dock`: `<mobile-dock>`, a bar at the bottom with the most important page in a raised circle.
+- `overDarkPage` keeps the clock and the icons of the phone readable when the app changes its colours.
+
 ## 0.6.0 (`@attritect/pro-mobile-angular`), 0.1.0 (`@attritect/pro-mobile-voice`)
 
 - Speech to words on an Android phone, without a server, and `LiveReading` to follow a known text word by word.

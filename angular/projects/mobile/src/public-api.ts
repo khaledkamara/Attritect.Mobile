@@ -9,3 +9,4 @@ export * from './lib/hand-over';
 export * from './lib/daily-notice';
 export * from './lib/app-state';
 export * from './lib/phone-voice';
+export * from './lib/system-bars';

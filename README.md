@@ -23,6 +23,8 @@ wrapped with [Capacitor](https://capacitorjs.com) for Android and iOS.
 | `mobileCrudRoutes`, `MobilePageView` (from `@attritect/pro-mobile-angular/pages`) | Every `[CrudPage]` as phone screens, from the same schema as the web admin |
 | `[MobileCard]`, `[Offline]` (`Attritect.Pro.Mobile`), `AddMobilePages()` | What a row's card shows on a phone, and which lists open without a connection, said on the page class |
 | `LiveReading` (from `@attritect/pro-mobile-angular/voice`), `phoneVoice`, `canListen` | Follows someone who says a known text, word by word: see `voice/README.md` |
+| `<mobile-dock>` (from `@attritect/pro-mobile-angular/dock`) | The bar at the bottom, with the most important page in a raised circle in the middle |
+| `overDarkPage` | Light or dark clock and icons at the edges of the screen, when the app changes its colours |
 | `testing/fake-phone.js` | Stands in for the native side, to test an app's phone build in an ordinary browser |
 
 Not here yet: speech recognition on an iPhone, and server push.
