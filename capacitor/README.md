@@ -18,8 +18,10 @@ wrapped with [Capacitor](https://capacitorjs.com) for Android and iOS.
 | `BackButton` | Android's back button: closes an open dialog, goes back, then leaves the app |
 | `handOverFile`, `shareLink`, `copyText` | The phone's share sheet and clipboard: a web view has no downloads |
 | `DailyNotice` | One notice a day, made by the phone: no server and no push keys. It goes quiet after 14 days without opening the app |
+| `Notices` | Notices at chosen times, each with its own words and page, and one button: no server and no push keys. `exact()` says whether the phone lets them come at the minute |
 | `onAppSwitch` | When the person leaves the app or comes back |
 | `Shelf` (from `@attritect/pro-mobile-angular/shelf`) | JSON kept on the device by name, for working offline. It works on the web too, and brings no phone code with it |
+| `KeptFiles` (from `@attritect/pro-mobile-angular/kept-files`) | Files from the internet, brought once and then kept in the app's own storage. It works on the web too |
 | `mobileCrudRoutes`, `MobilePageView` (from `@attritect/pro-mobile-angular/pages`) | Every `[CrudPage]` as phone screens, from the same schema as the web admin |
 | `[MobileCard]`, `[Offline]` (`Attritect.Pro.Mobile`), `AddMobilePages()` | What a row's card shows on a phone, and which lists open without a connection, said on the page class |
 | `LiveReading` (from `@attritect/pro-mobile-angular/voice`), `phoneVoice`, `canListen` | Follows someone who says a known text, word by word: see `voice/README.md` |

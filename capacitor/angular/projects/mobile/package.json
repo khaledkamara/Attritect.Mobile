@@ -1,6 +1,6 @@
 {
   "name": "@attritect/pro-mobile-angular",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "license": "MIT",
   "peerDependencies": {
     "@angular/common": "^22.3.0",
@@ -21,7 +21,8 @@
     "./shelf": "./src/lib/shelf.ts",
     "./pages": "./src/lib/pages/index.ts",
     "./voice": "./src/lib/voice/index.ts",
-    "./dock": "./src/lib/dock.ts"
+    "./dock": "./src/lib/dock.ts",
+    "./kept-files": "./src/lib/kept-files.ts"
   },
   "peerDependenciesMeta": {
     "@attritect/pro-ui-angular": {

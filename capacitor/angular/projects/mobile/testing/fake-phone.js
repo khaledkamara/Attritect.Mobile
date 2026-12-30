@@ -5,7 +5,7 @@
     App: ['minimizeApp', 'exitApp'],
     Clipboard: ['write'],
     Filesystem: ['writeFile'],
-    LocalNotifications: ['checkPermissions', 'requestPermissions', 'schedule', 'cancel'],
+    LocalNotifications: ['checkPermissions', 'requestPermissions', 'schedule', 'cancel', 'createChannel', 'registerActionTypes', 'checkExactNotificationSetting', 'changeExactNotificationSetting'],
     SecureStorage: ['internalGetItem', 'internalSetItem', 'internalRemoveItem'],
     Share: ['share'],
     SystemBars: ['setStyle'],
@@ -19,6 +19,8 @@
     'LocalNotifications.requestPermissions': () => ({ display: (phone.permission = phone.willAllow ? 'granted' : 'denied') }),
     'LocalNotifications.schedule': (o) => (phone.notices.push(...o.notifications), { notifications: [] }),
     'LocalNotifications.cancel': (o) => { const gone = new Set(o.notifications.map((n) => n.id)); phone.notices = phone.notices.filter((n) => !gone.has(n.id)); },
+    'LocalNotifications.checkExactNotificationSetting': () => ({ exact_alarm: phone.exact }),
+    'LocalNotifications.changeExactNotificationSetting': () => ({ exact_alarm: (phone.exact = phone.willAllow ? 'granted' : 'denied') }),
     'SecureStorage.internalGetItem': (o) => ({ data: localStorage.getItem(kept(o.prefixedKey)) }),
     'SecureStorage.internalSetItem': (o) => localStorage.setItem(kept(o.prefixedKey), o.data),
     'SecureStorage.internalRemoveItem': (o) => (localStorage.removeItem(kept(o.prefixedKey)), { success: true }),
@@ -43,6 +45,8 @@
     calls: [],
     notices: [],
     permission: 'prompt',
+    /** Whether notices may come at the exact minute. */
+    exact: 'denied',
     willAllow: true,
     /** Makes a method fail: phone.failures['Share.share'] = 'Share canceled'. */
     failures: {},

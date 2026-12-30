@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.0 (`@attritect/pro-mobile-angular`)
+
+- `Notices`: notices at chosen times with their own words, a page to open and a button, made by the phone itself.
+- `KeptFiles` (from `@attritect/pro-mobile-angular/kept-files`): files from the internet kept in the app's storage, to open again without a connection.
+
 ## 0.7.0 (`@attritect/pro-mobile-angular`)
 
 - `@attritect/pro-mobile-angular/dock`: `<mobile-dock>`, a bar at the bottom with the most important page in a raised circle.
