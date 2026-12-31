@@ -54,23 +54,37 @@ class DeviceCache implements CrudCache {
   Future<Directory>? _folder;
 
   Future<Directory> get _open => _folder ??= () async {
-        return Directory('${(await getApplicationCacheDirectory()).path}/attritect').create(recursive: true);
+        try {
+          return await Directory('${(await getApplicationCacheDirectory()).path}/attritect').create(recursive: true);
+        } catch (_) {
+          _folder = null; // the next call tries again
+          rethrow;
+        }
       }();
+
+  Future<void> _busy = Future.value();
+
+  /// One after the other: two writes of a page share a file, and nothing may be written while the cache is emptied.
+  Future<T> _next<T>(Future<T> Function() work) {
+    final result = _busy.then((_) => work());
+    _busy = result.then((_) {}, onError: (_) {});
+    return result;
+  }
 
   Future<File> _file(String key) async => File('${(await _open).path}/${key.fnv}.json');
 
   @override
-  Future<String?> read(String key) async {
+  Future<String?> read(String key) => _next(() async {
     final file = await _file(key);
     if (!await file.exists()) return null;
     // The key is the first line, so two keys with one file name are never mixed up.
     final text = await file.readAsString();
     final end = text.indexOf('\n');
     return end > 0 && text.substring(0, end) == key ? text.substring(end + 1) : null;
-  }
+  });
 
   @override
-  Future<void> write(String key, String? text) async {
+  Future<void> write(String key, String? text) => _next(() async {
     final file = await _file(key);
     if (text == null) {
       if (await file.exists()) await file.delete();
@@ -80,14 +94,14 @@ class DeviceCache implements CrudCache {
     final part = File('${file.path}.part');
     await part.writeAsString('$key\n$text', flush: true);
     await part.rename(file.path);
-  }
+  });
 
   @override
-  Future<void> clear() async {
+  Future<void> clear() => _next(() async {
     await for (final file in (await _open).list()) {
       await file.delete();
     }
-  }
+  });
 }
 
 extension on String {

@@ -48,6 +48,35 @@ void main() {
     await back.close();
   });
 
+  test('a property that changes only its capital letters keeps its values', () async {
+    CrudPageDef<CrudRow> named(String name) => CrudPageDef(
+          schema: PageSchema(page: 'people', title: '', itemTitle: '', columns: [ColumnSchema(name: name, title: '')], fields: [FieldSchema(name: name, label: '')]),
+          fromRow: (r) => r,
+          toRow: (r) => r,
+          newRow: () => {'id': 0, name: ''},
+        );
+    final first = open(named('userID'));
+    await first.save('people', null, {'userID': 'x'});
+    await first.close();
+    final second = open(named('userId'));
+    expect((await second.get('people', '1')).value!['userId'], 'x');
+    expect((await second.list('people', const CrudQuery())).value!.items.single['userId'], 'x');
+    await second.close();
+  });
+
+  test('a save that ends with a problem changes nothing; a broken file is an answer, not a crash', () async {
+    final source = open(page({'id': 0, 'name': ''}));
+    await source.together(() async {
+      await source.save('people', null, {'name': 'A'});
+      return const CrudResult<void>.failed(400);
+    });
+    expect((await source.list('people', const CrudQuery())).value!.total, 0);
+    await (await source.database).execute('DROP TABLE people');
+    expect((await source.list('people', const CrudQuery())).ok, isFalse);
+    expect((await source.save('people', null, {'name': 'A'})).ok, isFalse);
+    await source.close();
+  });
+
   test('a deleted number is not used again; text keys are made up', () async {
     final numbers = open(page({'id': 0, 'name': ''}));
     await numbers.save('people', null, {'name': 'A'});

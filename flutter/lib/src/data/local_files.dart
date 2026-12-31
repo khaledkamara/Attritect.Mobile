@@ -91,13 +91,13 @@ Future<CrudResult<CrudRow>> importCsv(
     errors.add({'row': 0, 'message': source.text('No matching columns')});
     rows.clear();
   }
-  final lookups = <String, String?>{};
+  final lookups = <String, (String?, String?)>{};
   for (final (line, cells) in rows) {
     final found = <String, List<String>>{}, typed = <String, Object?>{};
     for (final MapEntry(key: index, value: field) in columns.entries) {
       final text = index < cells.length ? cells[index].trim() : '';
-      final (ok, value) = await _value(source, field, text, lookups);
-      ok ? typed[field.name] = value : found[field.name] = [invalidMessage(field, schema.culture)];
+      final (problem, value) = await _value(source, field, text, lookups, invalidMessage(field, schema.culture));
+      problem == null ? typed[field.name] = value : found[field.name] = [problem];
     }
     for (final MapEntry(key: name, :value) in fixed.entries) {
       typed[name] = _field(schema, name)?.toJson(value) ?? value;
@@ -162,32 +162,39 @@ Future<CrudResult<CrudRow>> importCsv(
   });
 }
 
-/// The text of a cell as the value to store, and whether it could be read.
-Future<(bool, Object?)> _value(LocalSource source, FieldSchema field, String text, Map<String, String?> lookups) async {
-  if (text.isEmpty) return (true, field.toJson(''));
+/// What is wrong with the text of a cell ([invalid] when it can't be read), and otherwise the value to store.
+Future<(String?, Object?)> _value(LocalSource source, FieldSchema field, String text, Map<String, (String?, String?)> lookups, String invalid) async {
+  if (text.isEmpty) return (null, field.toJson(''));
   final wanted = text.toLowerCase();
   if (field.choices case final choices?) {
     final choice = choices.where((c) => c.text.toLowerCase() == wanted || c.value == text).firstOrNull;
-    return (choice != null, choice == null ? null : field.toJson(choice.value));
+    return choice == null ? (invalid, null) : (null, field.toJson(choice.value));
   }
   if (field.lookupPage case final page?) {
     if (!lookups.containsKey('$page\n$wanted')) {
-      final named = (await source.lookup(page, search: text, take: LocalSource.all)).value!.where((i) => i.text.toLowerCase() == wanted);
-      lookups['$page\n$wanted'] = named.firstOrNull?.value ?? ((await source.get(page, text)).ok ? text : null);
+      final named = (await source.lookup(page, search: text, take: LocalSource.all)).value!.where((i) => i.text.toLowerCase() == wanted).toList();
+      lookups['$page\n$wanted'] = switch (named) {
+        [] => (await source.get(page, text)).ok ? (null, text) : (invalid, null),
+        [final one] => (null, one.value),
+        _ => ('${field.label}: ${source.text('Several match')}', null),
+      };
     }
-    final id = lookups['$page\n$wanted'];
-    return (id != null, id == null ? null : field.toJson(id));
+    final (problem, id) = lookups['$page\n$wanted']!;
+    return (problem, id == null ? null : field.toJson(id));
   }
   final plain = latinDigits(text);
   switch (field.type) {
     case 'boolean':
       final yes = const {'true', '1', 'yes', '✓', 'نعم'}.contains(wanted), no = const {'false', '0', 'no', '✗', 'لا'}.contains(wanted);
-      return (yes || no, yes);
+      return (yes || no ? null : invalid, yes);
     case 'date' || 'dateTime':
       final date = DateTime.tryParse(plain.replaceAll('/', '-'));
-      return (date != null, field.type == 'date' ? date?.toIso8601String().substring(0, 10) : date?.toIso8601String());
+      // Dart reads February 30 as March 2.
+      final day = RegExp(r'^\d{4}\D?\d\d\D?(\d\d)').firstMatch(plain)?[1], month = RegExp(r'^\d{4}\D?(\d\d)').firstMatch(plain)?[1];
+      if (date == null || day == null || DateTime.utc(int.parse(plain.substring(0, 4)), int.parse(month!), int.parse(day)).day != int.parse(day)) return (invalid, null);
+      return (null, field.type == 'date' ? date.toIso8601String().substring(0, 10) : date.toIso8601String());
     case 'integer' || 'number':
-      return (true, field.toJson(plain)); // text that is no number stays text, and the rules say so
+      return (null, field.toJson(plain.replaceAll('٫', '.'))); // text that is no number stays text, and the rules say so
   }
-  return (true, text);
+  return (null, text);
 }

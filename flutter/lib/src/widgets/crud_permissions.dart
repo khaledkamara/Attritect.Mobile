@@ -49,12 +49,23 @@ class _CrudPermissionsState extends State<CrudPermissions> {
   }
 
   Future<bool> _loadGranted() async {
-    final rows = await _api.list(_page, CrudQuery(size: 1000, filters: {'roleId': widget.role}));
-    if (!mounted) return false;
-    setState(() => rows.ok
-        ? _granted = {for (final row in rows.value!.items) '${row['permission']}'.toLowerCase(): '${row['id']}'}
-        : _failure = rows);
-    return rows.ok;
+    // The server decides how many rows one page has (100, unless it is set higher).
+    final granted = <String, String>{};
+    for (var page = 1, read = 0;; page++) {
+      final rows = await _api.list(_page, CrudQuery(page: page, size: 1000, filters: {'roleId': widget.role}));
+      if (!mounted) return false;
+      if (!rows.ok) {
+        setState(() => _failure = rows);
+        return false;
+      }
+      final CrudRows(:items, :total) = rows.value!;
+      for (final row in items) {
+        granted['${row['permission']}'.toLowerCase()] = '${row['id']}';
+      }
+      if (items.isEmpty || (read += items.length) >= total) break;
+    }
+    setState(() => _granted = granted);
+    return true;
   }
 
   bool _has(String permission) => _granted.containsKey(permission.toLowerCase());

@@ -52,7 +52,7 @@ void main() => test('speed', () async {
       await time('search, many found', () => list(filters: {'name': '99'}));
       await time('search, none found', () => list(filters: {'name': 'zzz'}));
       await time('one row', () => source.get('people', '${count ~/ 2}'));
-      await time('unique check alone', () => source.taken('people', 'code', 'nobody', '5'));
+      await time('unique check alone', () => source.holder('people', 'code', 'nobody', '5'));
       var n = 0;
       await time('save (unique check)', () => source.save('people', '5', {'name': 'x', 'code': 'new${n++}'}));
       await source.close();

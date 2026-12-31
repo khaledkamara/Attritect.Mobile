@@ -35,7 +35,7 @@ class CrudListController extends ChangeNotifier {
   CrudResult<Object?>? failure;
   bool loading = false;
 
-  int _loadedPages = 0;
+  int _loadedPages = 0, _wanted = 1;
   int _run = 0; // a newer search makes the answers of older ones irrelevant
   bool _disposed = false;
 
@@ -57,6 +57,9 @@ class CrudListController extends ChangeNotifier {
   Future<void> loadMore() async {
     if (!loading && hasMore) await _load(_loadedPages + 1);
   }
+
+  /// Asks again for what the last [failure] was about.
+  Future<void> retry() => schema == null ? open() : _load(_wanted);
 
   Future<void> search(Map<String, String> values) {
     filters = {for (final e in values.entries) if (e.value.trim().isNotEmpty) e.key: e.value};
@@ -92,7 +95,10 @@ class CrudListController extends ChangeNotifier {
     final number = index ~/ pageSize + 1;
     final result = await _fetch(number);
     if (_disposed || run != _run) return;
-    if (!result.ok) return _set(() => failure = result);
+    if (!result.ok) {
+      _wanted = 1;
+      return _set(() => failure = result);
+    }
     final start = (number - 1) * pageSize;
     final fresh = result.value!.items;
     final ids = fresh.map(idOf).toSet();
@@ -105,6 +111,7 @@ class CrudListController extends ChangeNotifier {
 
   Future<void> _load(int number) async {
     final run = ++_run;
+    _wanted = number;
     _set(() => loading = true);
     final result = await _fetch(number);
     if (_disposed || run != _run) return;

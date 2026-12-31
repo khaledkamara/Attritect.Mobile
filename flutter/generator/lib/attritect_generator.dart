@@ -213,7 +213,8 @@ String _page(_Model model, Map<String, _Model> byClass, Map<String, _Enum> enums
     final cell = "r['${p.name}']";
     final parsed = switch (type) {
       'dateTime' => 'DateTime.parse($cell)',
-      'enum' => '${p.core}.values.firstWhere((e) => e.${choice!.number} == $cell)',
+      // A row can hold a choice that the enum no longer has.
+      'enum' => '${p.core}.values.where((e) => e.${choice!.number} == $cell).firstOrNull${p.nullable ? '' : ' ?? item.${p.name}'}',
       'number' when p.core == 'double' => '($cell as num).toDouble()',
       _ => cell,
     };

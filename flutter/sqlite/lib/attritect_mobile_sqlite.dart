@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:attritect_mobile/attritect_mobile.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:sqflite/sqflite.dart';
 
 /// Keeps rows on the phone. Tables are made from the pages, and a new property adds its column by itself:
@@ -27,10 +28,66 @@ class SqliteSource extends LocalSource {
   /// Inside [together], its transaction: SQLite waits for that one to end before it does anything else.
   Future<DatabaseExecutor> get _db async => Zone.current[this] as Transaction? ?? await database;
 
+  /// Everything in [work] is stored, or nothing: not when it throws, and not when it ends with a failed [CrudResult].
   @override
-  Future<T> together<T>(Future<T> Function() work) async => Zone.current[this] != null
-      ? work()
-      : (await database).transaction((txn) => runZoned(work, zoneValues: {this: txn}));
+  Future<T> together<T>(Future<T> Function() work) async {
+    if (Zone.current[this] != null) return work();
+    try {
+      return await (await database).transaction((txn) async {
+        final result = await runZoned(work, zoneValues: {this: txn});
+        if (result is CrudResult && !result.ok) throw _Undo(result);
+        return result;
+      });
+    } on _Undo catch (undo) {
+      return undo.result as T;
+    }
+  }
+
+  /// A full phone or a damaged file is an answer people can read, not a crash.
+  Future<CrudResult<T>> _safe<T>(Future<CrudResult<T>> Function() work) async {
+    if (Zone.current[this] != null) return work(); // the transaction has to see it, and undo everything
+    try {
+      return await work();
+    } catch (error, stack) {
+      debugPrint('SQLite: $error\n$stack');
+      return CrudResult.failed(500, message: text('Storage'));
+    }
+  }
+
+  @override
+  Future<CrudResult<CrudRow>> save(String page, String? id, CrudRow values) => _safe(() => super.save(page, id, values));
+
+  @override
+  Future<CrudResult<void>> delete(String page, String id) => _safe(() => super.delete(page, id));
+
+  @override
+  Future<CrudResult<CrudRows>> deleted(String page, CrudQuery query) => _safe(() => super.deleted(page, query));
+
+  @override
+  Future<CrudResult<void>> restoreDeleted(String page, String id) => _safe(() => super.restoreDeleted(page, id));
+
+  @override
+  Future<CrudResult<void>> purge(String page, String id) => _safe(() => super.purge(page, id));
+
+  @override
+  Future<CrudResult<List<CrudRow>>> changes(String page, [String? id]) => _safe(() => super.changes(page, id));
+
+  @override
+  Future<CrudResult<void>> restoreChange(String page, String id, Object change) => _safe(() => super.restoreChange(page, id, change));
+
+  @override
+  Future<CrudResult<CrudFile>> exportFile(String page, String format, CrudQuery query) => _safe(() => super.exportFile(page, format, query));
+
+  @override
+  Future<CrudResult<CrudRow>> importFile(
+    String page,
+    CrudFile file, {
+    required bool dryRun,
+    Map<String, String> fixed = const {},
+    bool validRows = false,
+    String? match,
+  }) =>
+      _safe(() => super.importFile(page, file, dryRun: dryRun, fixed: fixed, validRows: validRows, match: match));
 
   Future<void> close() async {
     final open = _database;
@@ -61,9 +118,10 @@ class SqliteSource extends LocalSource {
     final keyType = start[schema.key] is String ? 'TEXT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
     await db.execute('CREATE TABLE IF NOT EXISTS $table (${_name(schema.key)} $keyType)');
 
-    final existing = {for (final column in await db.rawQuery('PRAGMA table_info($table)')) column['name']};
+    // SQLite doesn't tell capital letters apart in names.
+    final existing = {for (final column in await db.rawQuery('PRAGMA table_info($table)')) '${column['name']}'.toLowerCase()};
     for (final MapEntry(key: column, value: type) in _types(schema).entries) {
-      if (existing.contains(column) || column == schema.key) continue;
+      if (existing.contains(column.toLowerCase()) || column == schema.key) continue;
       await db.execute('ALTER TABLE $table ADD COLUMN ${_name(column)} ${_sqlTypes[type] ?? 'TEXT'}');
       // Rows from before this property get what the class starts with, except dates: "now" would be made up.
       final value = start[column];
@@ -86,6 +144,9 @@ class SqliteSource extends LocalSource {
   /// Names come from the generated pages, never from what people type; quoting allows any page id.
   static String _name(String name) => '"${name.replaceAll('"', '""')}"';
 
+  /// The columns of a page, named as in its class: the file may still have other capital letters.
+  static String _columns(PageSchema schema) => {schema.key, ..._types(schema).keys}.map((c) => '${_name(c)} AS ${_name(c)}').join(', ');
+
   static Object? _toSql(Object? value) => value is bool ? (value ? 1 : 0) : value;
 
   static CrudRow _fromSql(Map<String, Object?> row, Map<String, String> types) => {
@@ -93,7 +154,7 @@ class SqliteSource extends LocalSource {
       };
 
   @override
-  Future<CrudResult<CrudRows>> list(String page, CrudQuery query) async {
+  Future<CrudResult<CrudRows>> list(String page, CrudQuery query) => _safe(() async {
     final schema = find(page)?.schema;
     if (schema == null) return const CrudResult.failed(404);
     final wanted = LocalSource.conditions(schema, query.filters);
@@ -111,12 +172,12 @@ class SqliteSource extends LocalSource {
     final table = _name(page), skip = (query.page - 1) * query.size;
 
     final db = await _db;
-    final rows = await db.rawQuery('SELECT * FROM $table$where ORDER BY $order LIMIT ? OFFSET ?', [...arguments, query.size, skip]);
+    final rows = await db.rawQuery('SELECT ${_columns(schema)} FROM $table$where ORDER BY $order LIMIT ? OFFSET ?', [...arguments, query.size, skip]);
     // A page that isn't full is the last one, so its rows give the total without counting.
     final last = rows.length < query.size && (rows.isNotEmpty || skip == 0);
     final total = last ? skip + rows.length : Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM $table$where', arguments))!;
     return CrudResult.ok(CrudRows([for (final row in rows) _fromSql(row, types)], total));
-  }
+  });
 
   static String _condition(LocalFilter c, List<Object?> arguments) {
     final column = _name(c.name);
@@ -132,12 +193,12 @@ class SqliteSource extends LocalSource {
   }
 
   @override
-  Future<CrudResult<CrudRow>> get(String page, String id) async {
+  Future<CrudResult<CrudRow>> get(String page, String id) => _safe(() async {
     final schema = find(page)?.schema;
     if (schema == null) return const CrudResult.failed(404);
-    final rows = await (await _db).query(_name(page), where: '${_name(schema.key)} = ?', whereArgs: [id]);
+    final rows = await (await _db).rawQuery('SELECT ${_columns(schema)} FROM ${_name(page)} WHERE ${_name(schema.key)} = ?', [id]);
     return rows.isEmpty ? const CrudResult.failed(404) : CrudResult.ok(_fromSql(rows.single, _types(schema)));
-  }
+  });
 
   @override
   Future<List<Object>> insertAll(String page, List<CrudRow> rows) => together(() async {
@@ -173,7 +234,7 @@ class SqliteSource extends LocalSource {
     final schema = find(page)!.schema;
     for (final child in schema.children) {
       final childKey = _name(find(child.page)!.schema.key);
-      for (final row in await db.rawQuery('SELECT $childKey AS id FROM ${_name(child.page)} WHERE ${_name(child.field)} = ?', [id])) {
+      for (final row in await db.rawQuery('SELECT $childKey AS id FROM ${_name(child.page)} WHERE ${_name(child.field)} = ? COLLATE NOCASE', [id])) {
         await _remove(db, child.page, '${row['id']}');
       }
     }
@@ -181,7 +242,7 @@ class SqliteSource extends LocalSource {
   }
 
   @override
-  Future<CrudResult<List<LookupItem>>> lookup(String page, {String? search, List<String> ids = const [], int take = 30}) async {
+  Future<CrudResult<List<LookupItem>>> lookup(String page, {String? search, List<String> ids = const [], int take = 30}) => _safe(() async {
     final schema = find(page)?.schema;
     if (schema == null) return const CrudResult.failed(404);
     final key = _name(schema.key), text = _name(schema.lookupText ?? schema.key);
@@ -195,5 +256,12 @@ class SqliteSource extends LocalSource {
       [...arguments, take],
     );
     return CrudResult.ok([for (final row in rows) LookupItem('${row['value']}', '${row['text'] ?? ''}')]);
-  }
+  });
+}
+
+/// Ends a transaction without keeping anything, and carries the answer out of it.
+class _Undo implements Exception {
+  _Undo(this.result);
+
+  final CrudResult<Object?> result;
 }

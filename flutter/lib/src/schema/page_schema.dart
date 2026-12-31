@@ -122,7 +122,7 @@ class FieldSchema {
     if (text.isEmpty) return type == 'string' ? text : null;
     return switch (type) {
       'integer' || 'enum' => int.tryParse(text) ?? text,
-      'number' => num.tryParse(text) ?? text,
+      'number' => switch (num.tryParse(text)) { final n? when n.isFinite => n, _ => text },
       'boolean' => text == 'true',
       _ => text,
     };

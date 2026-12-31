@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show mapEquals;
+import 'package:flutter/foundation.dart' show debugPrint, mapEquals;
 import 'package:http/http.dart' as http;
 
 import '../format/crud_format.dart';
@@ -32,7 +32,7 @@ class ApiSource extends CrudSource {
         client = client ?? http.Client() {
     // What one person may open is not for the next one.
     this.auth.addListener(() {
-      if (!this.auth.signedIn) cache?.clear();
+      if (!this.auth.signedIn) cache?.clear().ignore();
     });
   }
 
@@ -59,6 +59,9 @@ class ApiSource extends CrudSource {
   List<String> get fileFormats => importExport ? const ['xlsx', 'csv'] : const [];
 
   static const timeout = Duration(seconds: 30);
+
+  /// For Excel and CSV files, which the server reads or writes row by row.
+  static const fileTimeout = Duration(minutes: 5);
 
   @override
   Future<CrudResult<List<PageInfo>>> menu() =>
@@ -131,13 +134,14 @@ class ApiSource extends CrudSource {
     bool validRows = false,
     String? match,
   }) =>
-      send(
+      _send(
         'POST',
         '${_esc(page)}/import/${file.name.toLowerCase().endsWith('.csv') ? 'csv' : 'xlsx'}?dryRun=$dryRun'
             '${fixed.entries.map((e) => '&f.${_esc(e.key)}=${_esc(e.value)}').join()}'
             '${validRows ? '&mode=validRows' : ''}${match == null ? '' : '&match=${_esc(match)}'}',
-        _row,
+        (response) => _row(_json(response)),
         file.bytes,
+        fileTimeout,
       );
 
   /// Everything a role can be given.
@@ -146,30 +150,50 @@ class ApiSource extends CrudSource {
   /// Sends one call. When the access token has ended, it gets a new one and tries once more; without one, the person is
   /// signed out and the app shows the sign-in page.
   Future<CrudResult<T>> send<T>(String method, String path, T Function(dynamic json) read, [Object? body]) =>
-      _send(method, path, (response) => read(response.bodyBytes.isEmpty ? null : jsonDecode(utf8.decode(response.bodyBytes))), body);
+      _send(method, path, (response) => read(_json(response)), body);
 
-  Future<CrudResult<T>> _send<T>(String method, String path, T Function(http.Response response) read, [Object? body]) async {
+  static dynamic _json(http.Response response) => response.bodyBytes.isEmpty ? null : jsonDecode(utf8.decode(response.bodyBytes));
+
+  Future<CrudResult<T>> _send<T>(String method, String path, T Function(http.Response response) read, [Object? body, Duration limit = timeout]) async {
+    final session = auth.session;
+    // Someone else may sign in while a call is on its way: it must not run again as that person, nor sign them out.
+    CrudResult<T> ended() => CrudResult.failed(401, message: text('Unauthorized'));
+    final http.Response response;
     try {
       if (!await auth.ready()) return CrudResult.failed(0, message: text('Offline'));
+      if (session != auth.session) return ended();
       final token = auth.headers;
-      var response = await _call(method, path, body);
-      if (response.statusCode == 401) {
+      var answer = await _call(method, path, body, limit);
+      if (answer.statusCode == 401) {
+        if (session != auth.session) return ended();
         // Another call may have got a new token while this one was on its way.
         final renewed = mapEquals(token, auth.headers) ? await auth.refresh() : 200;
         if (renewed == 0) return CrudResult.failed(0, message: text('Offline'));
-        if (renewed == 200) response = await _call(method, path, body);
-        if (response.statusCode == 401) await auth.signOut();
+        if (session != auth.session) return ended();
+        if (renewed == 200) answer = await _call(method, path, body, limit);
+        if (answer.statusCode == 401 && session == auth.session) await auth.signOut();
       }
-      return response.statusCode >= 200 && response.statusCode < 300
-          ? CrudResult.ok(read(response), response.statusCode)
-          : _problem(response.statusCode, utf8.decode(response.bodyBytes, allowMalformed: true));
+      response = answer;
+    } on TimeoutException {
+      return CrudResult.failed(0, message: text(method == 'POST' ? 'No answer to a save' : 'Offline'));
     } catch (_) {
       return CrudResult.failed(0, message: text('Offline'));
     }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      return _problem(response.statusCode, utf8.decode(response.bodyBytes, allowMalformed: true));
+    }
+    try {
+      return CrudResult.ok(read(response), response.statusCode);
+    } catch (error) {
+      debugPrint('$method $path: the answer could not be read: $error');
+      return CrudResult.failed(502, message: text('Bad answer'));
+    }
   }
 
-  Future<http.Response> _call(String method, String path, Object? body) async {
-    final request = http.Request(method, Uri.parse('${baseUrl.replaceFirst(RegExp(r'/+$'), '')}/$prefix/$path'))
+  /// Ends the connection too when [limit] has passed.
+  Future<http.Response> _call(String method, String path, Object? body, Duration limit) async {
+    final stop = Completer<void>();
+    final request = http.AbortableRequest(method, Uri.parse('${baseUrl.replaceFirst(RegExp(r'/+$'), '')}/$prefix/$path'), abortTrigger: stop.future)
       ..headers.addAll({'Accept': 'application/json', 'Accept-Language': culture, ...auth.headers, ...?headers?.call()});
     if (body is Uint8List) {
       request
@@ -180,11 +204,14 @@ class ApiSource extends CrudSource {
         ..headers['Content-Type'] = 'application/json'
         ..body = jsonEncode(body);
     }
-    return http.Response.fromStream(await client.send(request)).timeout(timeout);
+    return client.send(request).then(http.Response.fromStream).timeout(limit, onTimeout: () {
+      stop.complete();
+      throw TimeoutException(path, limit);
+    });
   }
 
   Future<CrudResult<CrudFile>> _download(String path, String name) =>
-      _send('GET', path, (response) => CrudFile(_fileName(response.headers['content-disposition']) ?? name, response.bodyBytes));
+      _send('GET', path, (response) => CrudFile(_fileName(response.headers['content-disposition']) ?? name, response.bodyBytes), null, fileTimeout);
 
   /// The answer of the last time at once, while a new one is fetched for the next time. Every save is still checked by the
   /// server, so an old description can't allow more than the person may do.
@@ -196,10 +223,14 @@ class ApiSource extends CrudSource {
       Object? answer;
       final result = await send('GET', path, (json) => read(answer = json));
       if (session != auth.session) return result;
-      if (result.ok) {
-        await cache.write(key, jsonEncode(answer));
-      } else if (result.status == 403 || result.status == 404) {
-        await cache.write(key, null);
+      try {
+        if (result.ok) {
+          await cache.write(key, jsonEncode(answer));
+        } else if (result.status == 403 || result.status == 404) {
+          await cache.write(key, null);
+        }
+      } catch (error) {
+        debugPrint('The page could not be kept: $error'); // such as a full phone: the page itself is fine
       }
       return result;
     }
@@ -240,9 +271,17 @@ class ApiSource extends CrudSource {
   /// `filename*=UTF-8''x` wins over `filename="x"`. Only the name: never a path.
   static String? _fileName(String? header) {
     final star = RegExp(r"filename\*\s*=\s*utf-8''([^;]+)", caseSensitive: false).firstMatch(header ?? '')?[1];
-    final name = star != null ? Uri.decodeComponent(star) : RegExp(r'filename\s*=\s*"?([^";]+)').firstMatch(header ?? '')?[1];
+    final name = star != null ? _decoded(star) : RegExp(r'filename\s*=\s*"?([^";]+)').firstMatch(header ?? '')?[1];
     final last = name?.trim().split(RegExp(r'[/\\]')).last;
     return last == null || last.isEmpty ? null : last;
+  }
+
+  static String? _decoded(String text) {
+    try {
+      return Uri.decodeComponent(text);
+    } catch (_) {
+      return null;
+    }
   }
 
   static CrudRow _row(dynamic json) => json is CrudRow ? json : {};

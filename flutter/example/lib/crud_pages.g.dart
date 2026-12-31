@@ -87,7 +87,7 @@ final ordersPage = CrudPageDef<Order>(
     if (r['customerId'] != null) item.customerId = r['customerId'];
     if (r['placed'] != null) item.placed = DateTime.parse(r['placed']);
     if (r['amount'] != null) item.amount = (r['amount'] as num).toDouble();
-    if (r['status'] != null) item.status = OrderStatus.values.firstWhere((e) => e.index == r['status']);
+    if (r['status'] != null) item.status = OrderStatus.values.where((e) => e.index == r['status']).firstOrNull ?? item.status;
     return item;
   },
   toRow: _ordersPageToRow,

@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show debugPrint;
+
 import '../format/crud_text.dart';
 import '../schema/page_schema.dart';
 
@@ -14,9 +16,25 @@ String? validateField(FieldSchema field, Object? value, String culture) {
     if (field.min case final min? when value < min) return _message('min', culture, field, min);
     if (field.max case final max? when value > max) return _message('max', culture, field, max);
   }
-  if (field.pattern == 'email' ? !_email.hasMatch(text) : field.pattern != null && !RegExp(field.pattern!).hasMatch(text)) {
+  final pattern = field.pattern == 'email' ? _email : field.pattern == null ? null : _patterns.putIfAbsent(field.pattern!, () => _compile(field.pattern!));
+  if (pattern != null && !pattern.hasMatch(text)) {
     return _message('pattern', culture, field);
   }
+  return null;
+}
+
+final _patterns = <String, RegExp?>{};
+
+/// The pattern must cover the whole value, as in C#. Null when Dart can't read it (C# knows more): the server checks it then.
+RegExp? _compile(String pattern) {
+  for (final unicode in [true, false]) {
+    try {
+      return RegExp('^(?:$pattern)\$', unicode: unicode);
+    } on FormatException {
+      continue;
+    }
+  }
+  debugPrint('Not checked here, Dart cannot read this pattern: $pattern');
   return null;
 }
 

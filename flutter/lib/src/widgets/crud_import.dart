@@ -36,14 +36,14 @@ class _CrudImportState extends State<CrudImport> {
   Future<void> _template(String format, {bool children = false}) async {
     final result = await _source.importTemplate(widget.schema.page, format, children: children);
     if (result.ok) {
-      await _files.save(result.value!);
+      if (mounted) await fileScreen(context, _source, () => _files.save(result.value!));
     } else if (mounted) {
       showProblem(context, result.problem);
     }
   }
 
   Future<void> _pick() async {
-    final file = await _files.pick();
+    final file = await fileScreen(context, _source, _files.pick);
     if (file != null && mounted) _choose(() => _file = file);
   }
 
@@ -82,7 +82,10 @@ class _CrudImportState extends State<CrudImport> {
         if (!popped) Navigator.pop(context, _done);
       },
       child: Scaffold(
-        appBar: AppBar(title: Text('${_t('Import')} · ${schema.title}')),
+        appBar: AppBar(
+          title: Text('${_t('Import')} · ${schema.title}'),
+          bottom: _busy ? const PreferredSize(preferredSize: Size.fromHeight(4), child: LinearProgressIndicator()) : null,
+        ),
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [

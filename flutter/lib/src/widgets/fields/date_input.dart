@@ -13,10 +13,12 @@ class DateInput extends StatelessWidget {
   Future<void> _choose(BuildContext context) async {
     final withTime = input.field.withTime;
     final current = DateTime.tryParse(input.value);
-    final start = current ?? DateTime.now();
+    final first = DateTime(1900), last = DateTime(2100);
+    // C#'s empty date is the year 1: the calendar can't show it, so it opens at today.
+    final start = current == null || current.isBefore(first) || current.isAfter(last) ? DateTime.now() : current;
     final day = input.schema.hijri
         ? await showHijriDatePicker(context, initial: start, culture: input.schema.culture)
-        : await showDatePicker(context: context, initialDate: start, firstDate: DateTime(1900), lastDate: DateTime(2100));
+        : await showDatePicker(context: context, initialDate: start, firstDate: first, lastDate: last);
     if (day == null || !context.mounted) return;
     final time = withTime ? await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(start)) : null;
     if (withTime && time == null) return;

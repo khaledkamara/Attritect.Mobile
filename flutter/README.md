@@ -70,7 +70,9 @@ Both can also keep what was there before:
 
 - `@CrudPage('products', delete: DeleteMode.soft)`: deleted rows go to "Deleted items", with their child rows. People can restore them or delete them for good.
 - `SqliteSource(pages: crudPages, history: true)`: every change is kept and can be taken back. The file grows with each change.
-- `CrudApp(files: DeviceFiles())`: export to CSV and import from it, with a check first. Excel files need a server.
+- `CrudApp(files: DeviceFiles())`: export to CSV and import from it, with a check first. A name that two rows share, or a date that doesn't exist, is reported and not guessed. Excel files need a server.
+
+In your own code, `source.together(() async { ... })` of `SqliteSource` stores everything or nothing: it undoes all of it when the code throws or returns a failed `CrudResult`. A full phone gives a failed result too, never an exception.
 
 ## With a server
 
@@ -90,6 +92,8 @@ void main() => runApp(CrudApp(
 ```
 
 - **People sign in once.** On the server, add the C# package `Attritect.SignIn` (`AddCrudSignIn`, `MapCrudSignIn`; it comes with the next Attritect release). The app then gets a new access token by itself. No connection never signs anyone out; a new password, a disabled user or a stolen token does. For another endpoint: `CrudAuth(loginUrl, refreshUrl, tokenPath)`.
+- Use an `https://` address: Flutter also sends passwords over `http://`, without a warning.
+- A call without an answer ends after 30 seconds (files: 5 minutes). After a save, the message says that it may have been saved.
 - `cache` keeps the menu and page descriptions, so pages open at once. Changes on the server show at the next opening. Rows are never kept, and signing out empties it.
 - `history` needs the Audit packages on the server, `importExport` the ImportExport packages. Deleted rows appear by themselves on soft-delete pages, and "Permissions" on the Roles page.
 - `DeviceFiles`, `SecureTokenStore` and `DeviceCache` are in `attritect_mobile_device` (folder `device`). Android: set `android:allowBackup="false"` in the manifest. iPhone: the app needs iOS 14 or newer (`IPHONEOS_DEPLOYMENT_TARGET = 14.0`).
@@ -101,7 +105,7 @@ Try it with a real server: `dotnet run --project example/server --urls http://lo
 - Class: `@CrudPage(id, title, itemTitle, group, defaultSort, lookupText, readOnly, delete)`, `@RowAction(id, label, navigate, enabledBy)`
 - Show: `@Grid(title, sortable, format)`, `@Field(label, type, placeholder)`, `@Search(Op)`
 - Link: `@Lookup(Page)`, `@Parent(Page)`
-- Rules: `@Required()`, `@MinLength(n)`, `@MaxLength(n)`, `@SafeText(n)`, `@Range(min, max)`, `@Pattern(regex)`, `@Email()`, `@Unique()`
+- Rules: `@Required()`, `@MinLength(n)`, `@MaxLength(n)`, `@SafeText(n)`, `@Range(min, max)`, `@Pattern(regex)` (the whole value must match, as in C#), `@Email()`, `@Unique()`
 
 Property types: `String`, `int`, `double`, `num`, `bool`, `DateTime` and enums. Give each a starting value or make it nullable.
 

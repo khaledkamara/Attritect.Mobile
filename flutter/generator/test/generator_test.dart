@@ -16,6 +16,11 @@ enum Size { small, large }
     expect(code, contains("'size': i.size?.index"));
   });
 
+  test('a stored choice that the enum no longer has never stops a page', () {
+    final code = run('enum S { a, b } @CrudPage(\'t\') class T { int id = 0; @Grid() S s = S.a; @Grid() S? n; }');
+    expect(code, isNot(contains('firstWhere')));
+  });
+
   test('ids become names and titles; quotes are escaped', () {
     final code = run('''@CrudPage('user-roles', group: "Bob's") class UserRole { int id = 0; @Grid() @Field() String firstName = ''; }''');
     expect(code, allOf(contains('final userRolesPage = CrudPageDef<UserRole>'), contains("title: 'User roles'"), contains("label: 'First name'"), contains(r"group: 'Bob\'s'")));

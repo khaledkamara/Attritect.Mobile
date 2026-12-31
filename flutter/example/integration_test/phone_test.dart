@@ -115,6 +115,25 @@ void main() {
     await store.write(null);
   });
 
+  testWidgets('a file of 2000 rows is imported, and a failed one leaves nothing', (tester) async {
+    final source = SqliteSource(pages: crudPages, history: true, file: 'import_${DateTime.now().millisecondsSinceEpoch}.db');
+    CrudFile file(int rows) => CrudFile('a.csv', utf8.encode('Name,Email\n${[for (var i = 0; i < rows; i++) 'P $i,p$i@example.com'].join('\n')}'));
+    await tester.runAsync(() async {
+      await source.database;
+      final clock = Stopwatch()..start();
+      expect((await source.importFile('customers', file(2000), dryRun: true)).value!['failed'], 0);
+      final checked = clock.elapsedMilliseconds;
+      expect((await source.importFile('customers', file(2000), dryRun: false)).value!['created'], 2000);
+      debugPrint('IMPORT 2000 rows: check $checked ms, import ${clock.elapsedMilliseconds - checked} ms');
+      await source.together(() async {
+        await source.save('customers', '1', {...(await source.get('customers', '1')).value!, 'name': 'changed'});
+        return const CrudResult<void>.failed(400);
+      });
+      expect((await source.get('customers', '1')).value!['name'], 'P 0');
+      await source.close();
+    });
+  });
+
   testWidgets('2000 rows: list, Arabic and a form', (tester) async {
     await tester.pumpWidget(CrudApp(title: 'Shop', languages: const ['en', 'ar-SA'], source: sampleData()));
     await waitFor(tester, find.text('Customers'));

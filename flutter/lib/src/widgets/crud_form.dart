@@ -62,6 +62,7 @@ class _CrudFormState extends State<CrudForm> {
   Object? _start(FieldSchema field) => startValue(field, _newRow ??= _source.find(widget.schema.page)?.newRow?.call() ?? const {});
 
   Future<void> _save() async {
+    if (_saving) return;
     FocusScope.of(context).unfocus();
     final body = {for (final f in _fields) if (!f.readOnly) f.name: f.toJson(_values[f.name] ?? '')};
     final broken = validateRow(widget.schema, body);
@@ -93,6 +94,7 @@ class _CrudFormState extends State<CrudForm> {
   }
 
   Future<void> _confirmClose() async {
+    if (_saving) return; // the answer closes the form, so the list shows what was saved
     final t = _source.text;
     if (await confirm(context, t('Unsaved changes'), yes: t('Discard'), no: t('Keep editing')) && mounted) Navigator.pop(context, false);
   }
@@ -101,13 +103,14 @@ class _CrudFormState extends State<CrudForm> {
   Widget build(BuildContext context) {
     final t = _source.text;
     return PopScope<bool>(
-      canPop: !_changed,
+      canPop: !_changed && !_saving,
       onPopInvokedWithResult: (popped, _) {
         if (!popped) _confirmClose();
       },
       child: Scaffold(
         appBar: AppBar(
           title: Text('${t(widget.id == null ? 'New' : 'Edit')}: ${widget.schema.itemTitle}'),
+          bottom: _saving ? const PreferredSize(preferredSize: Size.fromHeight(4), child: LinearProgressIndicator()) : null,
           actions: [
             if (!_loading)
               Padding(

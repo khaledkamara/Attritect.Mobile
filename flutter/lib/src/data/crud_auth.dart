@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -66,6 +67,7 @@ class CrudAuth extends ChangeNotifier {
   String? _access, _refresh;
   DateTime? _until;
   Future<int>? _refreshing;
+  Future<void> _saving = Future.value();
 
   /// Changes at every sign-in and sign-out, so an answer that belongs to an earlier person can be ignored.
   int get session => _session;
@@ -80,19 +82,26 @@ class CrudAuth extends ChangeNotifier {
   bool get needsCode => _needsCode;
   bool _needsCode = false;
 
-  /// Reads the sign-in of the last run. A damaged one means signing in again.
+  /// Reads the sign-in of the last run. A damaged one means signing in again; one that can't be read now stays for the next
+  /// run.
   Future<void> restore() async {
+    String? saved;
     try {
-      final saved = await store?.read();
-      if (saved == null) return;
-      final json = jsonDecode(saved) as Map;
-      _access = json['access'];
-      _refresh = json['refresh'];
-      _until = DateTime.tryParse('${json['until']}');
-    } catch (_) {
-      await _forget();
+      saved = await store?.read();
+    } catch (error) {
+      debugPrint('The sign-in could not be read: $error');
     }
-    notifyListeners();
+    if (saved != null) {
+      try {
+        final json = jsonDecode(saved) as Map;
+        _access = json['access'];
+        _refresh = json['refresh'];
+        _until = DateTime.tryParse('${json['until']}');
+      } catch (_) {
+        await _forget();
+      }
+    }
+    notifyListeners(); // also when nobody is signed in: what was kept for the last person is removed
   }
 
   /// Returns the status: 200 when signed in, 0 when the server couldn't be reached, otherwise what it answered.
@@ -101,9 +110,11 @@ class CrudAuth extends ChangeNotifier {
     _needsCode = status == 401 && json is Map && json['code'] == 'codeRequired';
     if (status != 200) return status;
     _session++;
-    if (!await _take(json)) return 401;
+    _access = _refresh = _until = null; // nothing of the person before
+    final taken = await _take(json);
+    if (!taken) await _save(null);
     notifyListeners();
-    return 200;
+    return taken ? 200 : 401;
   }
 
   /// Ends the session here at once, and on the server when it can be reached.
@@ -153,7 +164,8 @@ class CrudAuth extends ChangeNotifier {
     _access = at[path.last] as String;
     _refresh = at['refreshToken'] is String ? at['refreshToken'] as String : _refresh;
     // A little early, so a token never ends on its way to the server.
-    _until = at['expiresIn'] is num ? DateTime.now().add(Duration(seconds: (at['expiresIn'] as num).toInt() - 30)) : null;
+    final seconds = at['expiresIn'] is num ? (at['expiresIn'] as num).toInt() : null;
+    _until = seconds == null ? null : DateTime.now().add(Duration(seconds: seconds - min(30, seconds ~/ 10)));
     await _save(jsonEncode({'access': _access, 'refresh': _refresh, 'until': _until?.toIso8601String()}));
     return true;
   }
@@ -164,14 +176,15 @@ class CrudAuth extends ChangeNotifier {
     await _save(null);
   }
 
-  /// A phone whose secure storage fails still works until the app closes.
-  Future<void> _save(String? value) async {
-    try {
-      await store?.write(value);
-    } catch (error) {
-      debugPrint('The sign-in could not be saved: $error');
-    }
-  }
+  /// One write after the other, so a slow one can't bring back a sign-in that has ended. A phone whose secure storage fails
+  /// still works until the app closes.
+  Future<void> _save(String? value) => _saving = _saving.then((_) async {
+        try {
+          await store?.write(value);
+        } catch (error) {
+          debugPrint('The sign-in could not be saved: $error');
+        }
+      });
 
   Future<(int, Object?)> _post(String url, Object body) async {
     try {

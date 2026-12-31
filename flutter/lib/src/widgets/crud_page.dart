@@ -82,7 +82,7 @@ class _CrudPageViewState extends State<CrudPageView> {
     final files = CrudScope.of(context).files!;
     final result = await source.exportFile(widget.page, format, _list!.query);
     if (result.ok) {
-      await files.save(result.value!);
+      if (mounted) await fileScreen(context, source, () => files.save(result.value!));
     } else if (mounted) {
       showProblem(context, result.problem);
     }
@@ -161,7 +161,7 @@ class _CrudPageViewState extends State<CrudPageView> {
   Widget _body(BuildContext context, CrudListController list) {
     final failure = list.failure;
     if (list.rows.isEmpty) {
-      if (failure != null) return CrudMessage.failure(failure, list.source, list.schema == null ? list.open : list.refresh);
+      if (failure != null) return CrudMessage.failure(failure, list.source, list.retry);
       if (list.schema == null || list.loading) return const Center(child: CircularProgressIndicator());
       return CrudMessage(
         list.source.text('Nothing here'),
@@ -188,7 +188,7 @@ class _CrudPageViewState extends State<CrudPageView> {
     if (list.failure case final failure?) {
       return ListTile(
         title: Text(failure.problem, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-        trailing: TextButton(onPressed: list.loadMore, child: Text(list.source.text('Try again'))),
+        trailing: TextButton(onPressed: list.retry, child: Text(list.source.text('Try again'))),
       );
     }
     if (!list.hasMore) return const SizedBox.shrink();

@@ -61,6 +61,7 @@ class _SignInState extends State<_SignIn> {
   }
 
   Future<void> _submit() async {
+    if (_busy) return;
     final auth = widget.source.auth, asked = auth.needsCode;
     setState(() {
       _busy = true;
@@ -72,6 +73,8 @@ class _SignInState extends State<_SignIn> {
       _busy = false;
       _problem = status == 0
           ? 'Offline'
+          : status == 429 || status >= 500
+              ? 'Busy'
           : auth.needsCode && !asked
               ? null // the code is asked for now: nothing is wrong yet
               : 'Sign in failed';

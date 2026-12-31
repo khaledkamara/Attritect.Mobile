@@ -124,6 +124,13 @@ void localSourceTests(String name, LocalSource Function() create) {
       expect((added['categoryId'], added['price']), (1, 12.5));
     });
 
+    test('a name that two rows have is a mistake in an import, not a guess', () async {
+      final first = (await source.get('customers', '1')).value!;
+      expect((await source.save('customers', null, {...first, 'name': 'customer 0001', 'email': 'x@example.com'})).errors, isEmpty);
+      final check = (await source.importFile('orders', csv('Customer,Amount\nCustomer 0001,5\nCustomer 0002,5'), dryRun: true)).value!;
+      expect([for (final e in check['errors'] as List) (e['row'], e['field'])], [(2, 'customerId')]);
+    });
+
     test('an import changes rows with the same value, and finds the same value twice', () async {
       final report = (await source.importFile('customers', csv('Name,Email,Joined\nChanged,C1@example.com,2026-01-02\nNew,new@example.com,2026/01/02'), dryRun: false, match: 'email')).value!;
       expect((report['updated'], report['created']), (1, 1));
