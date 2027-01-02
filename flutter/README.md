@@ -143,9 +143,23 @@ CrudApp(
 - Languages: `CrudApp(languages: ['en', 'ar-SA'])` and `texts: {'ar': {'Products': 'المنتجات'}}` on the source
 - Rows as objects in your own code: `await source.items(productsPage)`
 
+## Keeping server answers for offline use
+
+Package `attritect_mobile_offline` (folder `offline`, pure Dart, needs only `http`) keeps chosen JSON answers, each with
+one picture, in a folder on the phone, for apps that read live data but let the user keep a few items, such as saved
+recipes. `refreshAll` asks the server again with the ETag (a 304 costs nothing), marks copies the server no longer has,
+and can be limited to Wi-Fi with `canDownload`. Writes are atomic, so a closed app never leaves half a copy.
+
+```dart
+final shelf = OfflineShelf(Directory('${(await getApplicationSupportDirectory()).path}/saved'));
+await shelf.save(id: 'koshary.ar', url: 'https://example.org/api/v1/dishes/koshary?lang=ar', title: 'كشري', pictureUrl: thumb);
+final copies = await shelf.list(); // works with no internet
+await shelf.refreshAll(canDownload: onWifi);
+```
+
 ## Folders
 
-`lib/src/data` sources and rules, `format` numbers, dates and Hijri, `schema` the page description, `widgets` the screens, `generator` the command, `sqlite` rows on the phone, `device` secure storage and files, `example` a full app, `tool` scripts for generated tables and texts.
+`lib/src/data` sources and rules, `format` numbers, dates and Hijri, `schema` the page description, `widgets` the screens, `generator` the command, `sqlite` rows on the phone, `device` secure storage and files, `offline` copies of server documents kept for use without internet, `example` a full app, `tool` scripts for generated tables and texts.
 
 ## Not here yet
 
